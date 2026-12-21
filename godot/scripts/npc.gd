@@ -54,6 +54,7 @@ var work_t := 0.0
 var work_dur := 0.0
 var bubble := ""           # ikon gelembung di atas kepala
 var bubble_t := 0.0        # 0..1 kesabaran (untuk cincin)
+var bubble_ready := false  # pesanan sudah dibuat barista/koki, tinggal diantar
 var tag := ""              # label kecil (mis. kelas yang diinginkan di peron)
 var tag_col := Color.WHITE
 var alert := false
@@ -251,9 +252,12 @@ func _draw() -> void:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color.WHITE
 		sb.set_corner_radius_all(18)
-		sb.border_color = D.C_LINE
-		sb.set_border_width_all(3)
+		sb.border_color = Color("4f9a4a") if bubble_ready else D.C_LINE
+		sb.set_border_width_all(5 if bubble_ready else 3)
 		draw_style_box(sb, Rect2(c - Vector2(34, 26), Vector2(68, 52)))
+		if bubble_ready:
+			draw_circle(c + Vector2(30, -22), 11, Color("5fa36a"))
+			draw_polyline(PackedVector2Array([c + Vector2(24, -22), c + Vector2(29, -17), c + Vector2(36, -27)]), Color.WHITE, 3)
 		if bubble_t > 0:
 			var col := Color("8cc084").lerp(D.C_RED, bubble_t)
 			draw_line(c + Vector2(-26, 30), c + Vector2(-26 + 52 * (1.0 - bubble_t), 30), col, 5)

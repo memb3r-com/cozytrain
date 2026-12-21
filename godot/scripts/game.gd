@@ -298,6 +298,17 @@ func _process(dt: float) -> void:
 	_tick_passengers(gm)
 	_tick_kacau(gm)
 	_tick_workers()
+	if _args.has("trackstation"):
+		for n in crew:
+			if STATION_CREW.has(n.d.role) or n.d.role == "masinis":
+				var wi := wagon_at_x(n.position.x)
+				var key: String = "trk_" + n.d.role
+				var seen: Dictionary = _args.get(key, {})
+				seen[wi] = true
+				_args[key] = seen
+		if S.pt < dt and S.phase == "run":
+			for k in _args.keys():
+				if str(k).begins_with("trk_"): print(k, " gerbong: ", _args[k].keys(), " makan=", station_wagon("barista"))
 	_save_t += dt
 	if _save_t > 15:
 		_save_t = 0
@@ -764,6 +775,10 @@ func _new_req(p: Npc, w: Dictionary) -> void:
 	p.d.req = it
 	p.d.rt = 0.0
 	p.d.rby = null
+	p.d.pby = null
+	p.d.made_by = ""
+	p.d.prep = "need" if prep_role(it) != "" else ""
+	p.bubble_ready = false
 	p.bubble = it
 	p.bubble_t = 0.0
 	if it == "obat":
@@ -775,6 +790,9 @@ func _new_req(p: Npc, w: Dictionary) -> void:
 func _clear_req(p: Npc) -> void:
 	p.d.req = ""
 	p.d.rby = null
+	p.d.pby = null
+	p.d.prep = ""
+	p.bubble_ready = false
 	p.bubble = ""
 	p.bubble_t = 0.0
 
@@ -997,6 +1015,9 @@ func hire(role: String) -> void:
 	if crew_count(role) >= int(cd.max):
 		toast("Maksimal %d %s" % [cd.max, cd.name])
 		return
+	if STATION_CREW.has(role) and station_wagon(role) < 0:
+		toast("%s butuh %s dulu" % [cd.name, "Gerbong Makan" if role == "barista" else "Gerbong Restorasi atau Gerbong Makan"])
+		return
 	if not spend(cd.cost):
 		return
 	var L := Spr.random_look(role)
@@ -1004,7 +1025,7 @@ func hire(role: String) -> void:
 	var c := {"role": role, "name": nm, "look": L}
 	S.crew.append(c)
 	var n := _spawn_crew(c)
-	n.position = Vector2(Train.car_x(1) + 100, D.FLOOR_Y)
+	n.position = Vector2(station_x(role) if STATION_CREW.has(role) else Train.car_x(1) + 100, D.FLOOR_Y)
 	banner("%s %s bergabung!" % [cd.name, nm])
 	add_xp(5)
 	save()
@@ -1029,8 +1050,42 @@ func fire(role: String) -> void:
 			return
 
 
+## Kru yang hanya bekerja di gerbongnya sendiri (tidak mendatangi penumpang).
+const STATION_CREW := {"barista": ["kopi", "teh"], "koki": ["nasi", "sup"]}
+
+
+func station_wagon(role: String) -> int:
+	## index gerbong (1..n) tempat kerja barista / koki, -1 kalau belum ada
+	var order: Array = ["makan"] if role == "barista" else ["restorasi", "makan"]
+	for want in order:
+		for i in S.wagons.size():
+			if Train.kind_of(S.wagons[i]) == want:
+				return i + 1
+	return -1
+
+
+func station_x(role: String) -> float:
+	var wi := station_wagon(role)
+	if wi < 0:
+		return Train.car_x(1) + 150
+	var k := Train.kind_of(S.wagons[wi - 1])
+	if role == "koki" and k == "makan":
+		return Train.post_x(wi, "makan") + 90
+	return Train.post_x(wi, k)
+
+
+## "" = langsung bisa diantar; "barista"/"koki" = perlu dibuat dulu di stasiun kerja
+func prep_role(item: String) -> String:
+	for r in STATION_CREW:
+		if item in STATION_CREW[r] and crew_count(r) > 0 and station_wagon(r) > 0:
+			return r
+	return ""
+
+
 func _idle_x(n: Npc) -> float:
 	var role: String = n.d.get("role", "")
+	if STATION_CREW.has(role):
+		return station_x(role) + randf_range(-25, 25)
 	var cd: Dictionary = D.CREW.get(role, {})
 	var post: String = cd.get("post", "")
 	for want in [post, "makan" if post == "restorasi" else ""]:
@@ -1049,10 +1104,17 @@ func _cats(n: Npc) -> Array:
 	return D.CREW[n.d.role].cat
 
 
-func _can_item(n: Npc, item: String) -> bool:
+func _can_item(n: Npc, item: String, prep := "") -> bool:
 	if n.kind == "player":
 		return true
-	return n.d.role in D.ITEMS[item].roles
+	var r: String = n.d.role
+	if STATION_CREW.has(r):
+		return false
+	if item in ["nasi", "sup"] and prep != "ready":
+		return r == "restorasi"       # tanpa koki: petugas restorasi memasak & mengantar sendiri
+	if prep == "ready" and r in ["pramugari", "pramugara", "restorasi"]:
+		return true
+	return r in D.ITEMS[item].roles
 
 
 func _find_job(n: Npc) -> Dictionary:
@@ -1063,9 +1125,25 @@ func _find_job(n: Npc) -> Dictionary:
 	var best := {}
 	var bd := 1e9
 	var x := n.position.x
+	# barista & koki: hanya membuat pesanan di stasiun kerjanya
+	if n.kind != "player" and STATION_CREW.has(n.d.role):
+		if station_wagon(n.d.role) < 0:
+			return {}
+		var oldest: Npc = null
+		for p in passengers:
+			if p.d.req in STATION_CREW[n.d.role] and p.d.get("prep", "") == "need" and p.d.get("pby") == null and p.d.rby == null and p.d.state == "seated":
+				if oldest == null or float(p.d.rt) > float(oldest.d.rt):
+					oldest = p
+		return {} if oldest == null else {"t": "prep", "o": oldest}
 	if auto_s:
 		for p in passengers:
-			if p.d.req != "" and p.d.rby == null and p.d.state == "seated" and _can_item(n, p.d.req):
+			var pr: String = p.d.get("prep", "")
+			if pr == "need" and p.d.req != "" and prep_role(p.d.req) == "":
+				p.d.prep = ""            # barista/koki sudah tidak ada: siapa saja boleh membuat
+				pr = ""
+			if pr == "need":
+				continue                 # tunggu dibuat barista / koki
+			if p.d.req != "" and p.d.rby == null and p.d.get("pby") == null and p.d.state == "seated" and _can_item(n, p.d.req, pr):
 				var dd := absf(p.position.x - x)
 				if dd < bd:
 					bd = dd
@@ -1101,6 +1179,7 @@ func _find_job(n: Npc) -> Dictionary:
 func _job_valid(j: Dictionary) -> bool:
 	match j.t:
 		"req": return is_instance_valid(j.o) and j.o.d.req != "" and j.o.d.state == "seated"
+		"prep": return is_instance_valid(j.o) and j.o.d.req != "" and j.o.d.state == "seated" and j.o.d.get("prep", "") == "need"
 		"trash": return trash.has(j.o)
 		"kacau": return is_instance_valid(j.o) and kacau.has(j.o)
 		"repair": return dmg.has(j.o)
@@ -1110,6 +1189,7 @@ func _job_valid(j: Dictionary) -> bool:
 func _claim(j: Dictionary, n: Npc) -> void:
 	match j.t:
 		"req": j.o.d.rby = n
+		"prep": j.o.d.pby = n
 		"trash": j.o.claim = n
 		"kacau": j.o.d.claim = n
 		"repair": j.o.claim = n
@@ -1123,6 +1203,8 @@ func _release(n: Npc) -> void:
 		match j.t:
 			"req":
 				if j.o.d.rby == n: j.o.d.rby = null
+			"prep":
+				if j.o.d.get("pby") == n: j.o.d.pby = null
 			"trash", "repair":
 				if j.o.claim == n: j.o.claim = null
 			"kacau":
@@ -1137,6 +1219,7 @@ func _job_x(j: Dictionary, n: Npc) -> float:
 	var tx := 0.0
 	match j.t:
 		"req": tx = j.o.position.x + (50.0 if n.position.x > j.o.position.x else -50.0)
+		"prep": tx = station_x(n.d.role)
 		"trash": tx = j.o.x + (40.0 if n.position.x > j.o.x else -40.0)
 		"kacau": tx = j.o.position.x + (70.0 if n.position.x > j.o.position.x else -70.0)
 		"repair": tx = j.o.x
@@ -1146,9 +1229,14 @@ func _job_x(j: Dictionary, n: Npc) -> float:
 func _job_dur(j: Dictionary, n: Npc) -> float:
 	var pl := n.kind == "player"
 	match j.t:
+		"prep":
+			var it0: String = j.o.d.req
+			return float(D.ITEMS[it0].dur) * (0.6 if n.d.role == "barista" else 0.7) * (0.75 if has_wagon("restorasi") and n.d.role == "koki" else 1.0)
 		"req":
 			var it: String = j.o.d.req
 			var dur: float = D.ITEMS[it].dur
+			if j.o.d.get("prep", "") == "ready":
+				return 0.9
 			if not pl:
 				var r: String = n.d.role
 				if r == "barista" and it in ["kopi", "teh"]: dur *= 0.6
@@ -1177,7 +1265,7 @@ func _start_job(n: Npc, j: Dictionary) -> void:
 		if not _job_valid(j):
 			_release(n)
 			return
-		var o_x: float = j.o.position.x if j.t in ["req", "kacau"] else j.o.x
+		var o_x: float = j.o.position.x if j.t in ["req", "kacau"] else (n.position.x + 1.0 if j.t == "prep" else j.o.x)
 		n.facing = 1 if o_x > n.position.x else -1
 		n.face = "angry" if j.t == "kacau" else "happy"
 		n.work(_job_dur(j, n), func(): _finish(n, j)))
@@ -1191,11 +1279,20 @@ func _finish(n: Npc, j: Dictionary) -> void:
 		return
 	var who: String = "Kamu" if n.kind == "player" else D.CREW[n.d.role].name
 	match j.t:
+		"prep":
+			var pp: Npc = j.o
+			pp.d.prep = "ready"
+			pp.d.pby = null
+			pp.d.made_by = n.d.role
+			pp.bubble_ready = true
+			if randf() < 0.5:
+				banner("%s selesai membuat %s, siap diantar" % [who, D.ITEMS[pp.d.req].name.to_lower()])
 		"req":
 			var p: Npc = j.o
 			var it: String = p.d.req
 			var price: float = D.ITEMS[it].price
-			if n.kind != "player" and n.d.role == "barista" and it in ["kopi", "teh"]: price *= 1.3
+			if p.d.get("made_by", "") == "barista": price *= 1.3
+			if p.d.get("made_by", "") == "koki": price *= 1.25
 			if it in ["nasi", "sup", "roti"] and has_wagon("restorasi"): price *= 1.2
 			if it in ["nasi", "sup"] and has_wagon("pendingin"): price *= 1.1
 			price = roundf(price / 500.0) * 500.0
@@ -1260,7 +1357,9 @@ func _tick_workers() -> void:
 func _claimed_by_other(j: Dictionary, n: Npc) -> bool:
 	var c = null
 	match j.t:
-		"req": c = j.o.d.rby
+		"req":
+			c = j.o.d.rby
+			if c == null: c = j.o.d.get("pby")
 		"trash": c = j.o.claim
 		"kacau": c = j.o.d.claim
 		"repair": c = j.o.claim
@@ -1268,9 +1367,14 @@ func _claimed_by_other(j: Dictionary, n: Npc) -> bool:
 
 
 func player_do(j: Dictionary) -> void:
+	if j.t == "req" and j.o.d.get("pby") != null and is_instance_valid(j.o.d.pby):
+		toast("Sedang dibuat %s di %s" % [D.CREW[j.o.d.pby.d.role].name, D.wagon_name(S.wagons[station_wagon(j.o.d.pby.d.role) - 1])])
+		return
 	if _claimed_by_other(j, player):
 		toast("Sudah ditangani kru")
 		return
+	if j.t == "req" and j.o.d.get("prep", "") == "need":
+		j.o.d.prep = ""                # kamu membuatnya sendiri
 	for q in player_q:
 		if q.o == j.o:
 			return
@@ -1686,7 +1790,7 @@ func _demo() -> void:
 		if t[0] == "penumpang": w.tier = t[1]
 		S.wagons.append(w)
 	S.wagons[1].tier = "luxury"
-	for r in ["pramugari", "kebersihan", "keamanan", "barista", "kondektur", "teknisi"]:
+	for r in ["pramugari", "kebersihan", "keamanan", "barista", "koki", "kondektur", "teknisi"]:
 		var c := {"role": r, "name": "Demo", "look": Spr.random_look(r)}
 		S.crew.append(c)
 		_spawn_crew(c)

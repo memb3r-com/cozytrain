@@ -120,12 +120,12 @@ const START_DIA := 25
 # ---------------------------------------------------------------- pesanan penumpang
 ## roles: kru yang bisa melayani. need: syarat gerbong. dur: detik nyata pengerjaan.
 const ITEMS := {
-	"kopi": {"name": "Kopi hangat", "price": 15000, "roles": ["barista", "pramugari", "pramugara", "restorasi"], "dur": 2.5},
-	"teh": {"name": "Teh manis", "price": 10000, "roles": ["barista", "pramugari", "pramugara", "restorasi"], "dur": 2.0},
+	"kopi": {"name": "Kopi hangat", "price": 15000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 2.5},
+	"teh": {"name": "Teh manis", "price": 10000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 2.0},
 	"air": {"name": "Air mineral", "price": 5000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.2},
 	"roti": {"name": "Roti", "price": 12000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.5},
-	"nasi": {"name": "Nasi goreng", "price": 32000, "roles": ["koki", "restorasi"], "dur": 4.5, "need": "food"},
-	"sup": {"name": "Sup hangat", "price": 26000, "roles": ["koki", "restorasi"], "dur": 4.0, "need": "food"},
+	"nasi": {"name": "Nasi goreng", "price": 32000, "roles": ["restorasi"], "dur": 4.5, "need": "food"},
+	"sup": {"name": "Sup hangat", "price": 26000, "roles": ["restorasi"], "dur": 4.0, "need": "food"},
 	"selimut": {"name": "Selimut", "price": 8000, "roles": ["pramugari", "pramugara"], "dur": 1.5, "need": "comfy"},
 	"bantal": {"name": "Bantal", "price": 6000, "roles": ["pramugari", "pramugara"], "dur": 1.2, "need": "comfy"},
 	"koper": {"name": "Bantu bagasi", "price": 10000, "roles": ["bagasi", "pramugara"], "dur": 2.0, "need": "luggage"},
@@ -139,13 +139,13 @@ const CLEAN_DUR := 1.6
 # ---------------------------------------------------------------- kru
 ## cat: jenis tugas. post: tempat jaga (loco | makan | restorasi | any). auto: sudah ada sejak awal.
 const CREW := {
-	"masinis": {"name": "Masinis", "cat": ["drive"], "lv": 1, "cost": 0, "pay": 0, "max": 1, "auto": true, "desc": "Mengemudikan kereta. Masinis senior (Lv. naik) membuat perjalanan lebih cepat.", "uni": "2f4a7a", "hat": "cap", "hatc": "2f4a7a"},
+	"masinis": {"name": "Masinis", "cat": ["drive"], "lv": 1, "cost": 0, "pay": 0, "max": 1, "auto": true, "desc": "Selalu di kabin lokomotif mengemudikan kereta. Latih masinis agar perjalanan lebih cepat.", "uni": "2f4a7a", "hat": "cap", "hatc": "2f4a7a"},
 	"kondektur": {"name": "Kondektur", "cat": ["ticket", "kacau_tiket"], "lv": 2, "cost": 120000, "pay": 18000, "max": 2, "desc": "Memeriksa tiket keliling gerbong. Menangkap penumpang gelap & pemalsu tiket.", "uni": "34406a", "hat": "peak", "hatc": "c0392b"},
 	"pramugara": {"name": "Pramugara Kereta", "cat": ["serve", "luggage"], "lv": 1, "cost": 90000, "pay": 14000, "max": 4, "desc": "Melayani minuman, camilan, selimut & membantu bagasi.", "uni": "c0533f", "hat": "none"},
 	"pramugari": {"name": "Pramugari Kereta", "cat": ["serve"], "lv": 1, "cost": 90000, "pay": 14000, "max": 4, "desc": "Melayani minuman, camilan, selimut & bantal dengan senyum.", "uni": "d0574a", "hat": "pill", "hatc": "d0574a", "fem": true},
 	"restorasi": {"name": "Petugas Restorasi", "cat": ["serve", "food"], "lv": 3, "cost": 140000, "pay": 20000, "max": 3, "post": "makan", "desc": "Mengantar makanan & minuman dari gerbong makan.", "uni": "f0e6d2", "hat": "none", "apron": "6a8f4e"},
-	"koki": {"name": "Koki Kereta", "cat": ["food"], "lv": 3, "cost": 180000, "pay": 26000, "max": 2, "post": "restorasi", "desc": "Memasak nasi goreng & sup. Butuh gerbong makan atau restorasi.", "uni": "ffffff", "hat": "chef"},
-	"barista": {"name": "Barista Kereta", "cat": ["coffee"], "lv": 2, "cost": 110000, "pay": 16000, "max": 2, "post": "makan", "desc": "Spesialis kopi & teh: menyeduh lebih cepat, tip lebih besar.", "uni": "6b4a35", "hat": "beanie", "hatc": "2d2d2d", "apron": "3a2a1e"},
+	"koki": {"name": "Koki Kereta", "cat": ["food"], "lv": 3, "cost": 180000, "pay": 26000, "max": 2, "post": "restorasi", "desc": "Hanya bekerja di dapur Gerbong Restorasi / Gerbong Makan: memasak nasi goreng & sup, lalu diantar pelayan. Masakan koki +25%.", "uni": "ffffff", "hat": "chef"},
+	"barista": {"name": "Barista Kereta", "cat": ["coffee"], "lv": 2, "cost": 110000, "pay": 16000, "max": 2, "post": "makan", "desc": "Hanya bekerja di konter Gerbong Makan: menyeduh kopi & teh lebih cepat, lalu diantar pelayan. Harga +30%.", "uni": "6b4a35", "hat": "beanie", "hatc": "2d2d2d", "apron": "3a2a1e"},
 	"kebersihan": {"name": "Petugas Kebersihan", "cat": ["clean"], "lv": 1, "cost": 70000, "pay": 11000, "max": 4, "desc": "Menyapu sampah & muntahan di semua gerbong.", "uni": "5fa36a", "hat": "cap", "hatc": "3f7a4a"},
 	"keamanan": {"name": "Petugas Keamanan", "cat": ["kacau"], "lv": 2, "cost": 160000, "pay": 22000, "max": 4, "desc": "Menangani pencopet, perusuh, pemabuk & pengacau lain.", "uni": "2b2b33", "hat": "beret", "hatc": "1d1d22"},
 	"teknisi": {"name": "Teknisi Kereta", "cat": ["repair"], "lv": 3, "cost": 150000, "pay": 20000, "max": 2, "desc": "Memperbaiki kursi rusak, coretan & bekas sabotase.", "uni": "e0892f", "hat": "helmet", "hatc": "f2c14e"},
