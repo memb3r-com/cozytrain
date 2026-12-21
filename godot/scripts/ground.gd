@@ -2,6 +2,7 @@ extends Node2D
 ## mode "rail": kerikil & rel yang bergeser saat kereta melaju.
 ## mode "plat": peron stasiun (muncul dari kiri saat tiba, pergi ke kanan saat berangkat).
 
+const RAIL := preload("res://assets/bg/rel.png")
 var g
 var mode := "rail"
 
@@ -16,41 +17,14 @@ func _draw() -> void:
 	var l: float = g.view_l - 100
 	var r: float = g.view_r + 100
 	if mode == "rail":
-		var nt: float = g.night
-		var gc := Color("a8a096").lerp(Color("3a3a44"), nt * 0.7)
-		draw_rect(Rect2(l, D.RAIL_Y - 30, r - l, 3000), gc)
-		# kerikil
-		var goff := fposmod(g.travel, 600.0)
-		var gx0 := floorf(l / 600.0) * 600.0 + goff - 600
-		var x := gx0
-		var k := 0
-		while x < r + 600:
-			for n in 40:
-				var sx := x + fposmod(n * 97.3 + k * 13.0, 600.0)
-				var sy := D.RAIL_Y - 24 + fposmod(n * 53.7 + k * 7.0, 220.0)
-				var rr := 4.0 + fposmod(n * 3.1, 6.0)
-				var cc: Color = [Color("8f877d"), Color("bdb5aa"), Color("7a7268"), Color("cfc7bc")][n % 4]
-				draw_circle(Vector2(sx, sy), rr, cc.lerp(Color("2a2a33"), nt * 0.6))
-			x += 600
-			k += 1
-		# bantalan kayu
-		var off := fposmod(g.travel, 64.0)
-		x = floorf(l / 64.0) * 64.0 + off - 64
-		while x < r:
-			draw_colored_polygon(PackedVector2Array([Vector2(x, D.RAIL_Y - 8), Vector2(x + 30, D.RAIL_Y - 8), Vector2(x + 36, D.RAIL_Y + 26), Vector2(x - 4, D.RAIL_Y + 26)]), Color("7a5a40").lerp(Color("2a2420"), nt * 0.6))
-			x += 64
-		for ry in [D.RAIL_Y - 4.0, D.RAIL_Y + 16.0]:
-			draw_rect(Rect2(l, ry, r - l, 8), Color("8a8f96"))
-			draw_rect(Rect2(l, ry, r - l, 3), Color("e3e7ec"))
-		var toff := fposmod(g.travel * 1.0, 410.0)
-		var tx := floorf(l / 410.0) * 410.0 + toff - 410
-		var j2 := 0
-		while tx < r:
-			var ty := D.RAIL_Y + 120 + (j2 * 53 % 5) * 30
-			for b in 3:
-				draw_colored_polygon(PackedVector2Array([Vector2(tx + b * 14 - 10, ty), Vector2(tx + b * 14 - 2, ty - 26 - b % 2 * 10), Vector2(tx + b * 14 + 6, ty)]), Color("8fb46a").darkened(0.5 * nt))
-			tx += 410
-			j2 += 1
+		# strip rel ilustrasi (assets/bg/rel.png), diulang bergantian dengan cerminannya, bergeser saat melaju
+		texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
+		var sc := 2.0
+		var y0 := D.RAIL_Y - 4.0 - (543.0 - 488.0) * sc     # baris rel depan di gambar = D.RAIL_Y - 4
+		var hh := 152.0 * sc
+		var src_l := fposmod((l - float(g.travel)) / sc, 1493.0 * 2.0)
+		draw_texture_rect_region(RAIL, Rect2(l, y0, r - l, hh), Rect2(src_l, 0, (r - l) / sc, 152))
+		draw_rect(Rect2(l, y0 + hh - 2, r - l, 3000), Color("8f9e5a"))
 		return
 	# --- peron
 	var po: float = g.plat_off

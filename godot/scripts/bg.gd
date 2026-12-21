@@ -29,77 +29,58 @@ func _sky(m: float) -> Array:
 	return night
 
 
+const LAND := preload("res://assets/bg/pemandangan.png")
+const SC := 2.0                 # 1 px gambar = 2 satuan dunia
+const PERIOD := 1493.0 * 2.0    # pola cermin: gambar asli lalu kebalikannya
+const LAND_BOTTOM := D.RAIL_Y - 4.0 - (543.0 - 488.0) * SC   # sambung dengan strip rel (assets/bg/rel.png)
+
+
+func _tint(m: float) -> Color:
+	var h := m / 60.0
+	var day := Color.WHITE
+	var dusk := Color(1.0, 0.82, 0.72)
+	var night := Color(0.34, 0.4, 0.62)
+	if h >= 7 and h < 16.5: return day
+	if h >= 16.5 and h < 18: return day.lerp(dusk, (h - 16.5) / 1.5)
+	if h >= 18 and h < 19.5: return dusk.lerp(night, (h - 18) / 1.5)
+	if h >= 5 and h < 7: return night.lerp(day, (h - 5) / 2.0)
+	return night
+
+
 func _draw() -> void:
 	if g == null:
 		return
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_MIRROR
 	var sz := get_viewport_rect().size
 	var m: float = g.S.min
-	var sky := _sky(m)
 	var nt: float = g.night
-	# gradasi langit
-	var cols := PackedColorArray([sky[0], sky[0], sky[1], sky[1]])
-	draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(sz.x, 0), Vector2(sz.x, sz.y), Vector2(0, sz.y)]), cols)
-	var horizon: float = g.world_to_screen(Vector2(0, 560)).y
+	var z: float = g.cam.zoom.x
+	var tint := _tint(m)
+	# pemandangan ilustrasi: selalu memenuhi lebar layar (PC, tablet, HP), bergeser pelan (parallax)
+	var s := SC * z
+	var bottom: float = g.world_to_screen(Vector2(0, LAND_BOTTOM)).y + 2.0
+	var top := bottom - 492.0 * s
+	var camx: float = g.cam.position.x
+	var src_w := sz.x / s
+	var src_l := fposmod((camx * 0.6 - float(g.travel) * 0.25) / SC - src_w / 2.0, PERIOD)
+	if top > 0:
+		# langit di atas gambar: tarik baris paling atas gambar supaya menyambung mulus
+		draw_texture_rect_region(LAND, Rect2(0, 0, sz.x, top + 1), Rect2(src_l, 0, src_w, 1), tint)
+	draw_texture_rect_region(LAND, Rect2(0, top, sz.x, bottom - top), Rect2(src_l, 0, src_w, 492), tint)
+	if bottom < sz.y:
+		draw_rect(Rect2(0, bottom, sz.x, sz.y - bottom), Color("8fa05a") * tint)
+	var horizon := top + 200.0 * s
 	# bintang
 	if nt > 0.3:
 		for k in 60:
 			var sx := fposmod(k * 173.7 + g.travel * 0.002, sz.x)
 			var sy := fposmod(k * 91.3, maxf(horizon, 50))
 			draw_circle(Vector2(sx, sy), 1.5 + (k % 3), Color(1, 1, 0.9, (nt - 0.3) * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 500.0 + k))))
-	# matahari / bulan melintas
+	# bulan di malam hari (siang hari matahari sudah ada di gambar)
 	var h := m / 60.0
-	var sun_t := clampf((h - 6.0) / 12.0, 0, 1)
-	if h >= 5.5 and h <= 18.5:
-		var p := Vector2(sz.x * (0.1 + 0.8 * sun_t), horizon - sin(sun_t * PI) * (horizon * 0.75) + 40)
-		draw_circle(p, 70, Color(1, 0.95, 0.7, 0.25))
-		draw_circle(p, 46, Color("fff1a8"))
-	else:
+	if h < 5.5 or h > 18.5:
 		var mt := fposmod(h - 18.5, 24.0) / 11.0
-		var p2 := Vector2(sz.x * (0.1 + 0.8 * mt), horizon - sin(mt * PI) * (horizon * 0.7) + 40)
+		var p2 := Vector2(sz.x * (0.1 + 0.8 * mt), maxf(horizon, 200) - sin(mt * PI) * (maxf(horizon, 200) * 0.7) + 40)
+		draw_circle(p2, 70, Color(1, 1, 0.85, 0.12 * nt))
 		draw_circle(p2, 40, Color("f6eec8"))
-		draw_circle(p2 + Vector2(16, -10), 34, sky[0].lerp(sky[1], 0.2))
-	# awan
-	var tv: float = g.travel
-	var camx: float = g.cam.position.x
-	for k in 7:
-		var cx := fposmod(k * 420.0 + tv * 0.03 + Time.get_ticks_msec() * 0.004 - camx * 0.02, sz.x + 600) - 300
-		var cy := 80.0 + (k % 3) * 70
-		var cc := Color(1, 1, 1, 0.85).lerp(Color(0.55, 0.6, 0.8, 0.6), nt)
-		for b in 4:
-			draw_circle(Vector2(cx + b * 50, cy + (b % 2) * 12), 40 + (b % 2) * 14, cc)
-	# gunung jauh
-	_layer(sz, horizon - 40, 0.05, 160, 900.0, Color("9bb8d0").lerp(Color("2a3558"), nt), 11)
-	# bukit
-	_layer(sz, horizon + 30, 0.18, 110, 620.0, Color("9fcf8a").lerp(Color("2f4a4a"), nt), 5)
-	# kebun teh / pepohonan & tiang listrik dekat
-	var near_y := horizon + 120
-	var off := fposmod(tv * 0.55 - camx * 0.3, 260.0)
-	draw_rect(Rect2(0, near_y, sz.x, sz.y - near_y), Color("86bf6e").lerp(Color("24403a"), nt))
-	var tc := Color("5f9e58").lerp(Color("1d3330"), nt)
-	for k in int(sz.x / 260.0) + 3:
-		var x := k * 260.0 + off - 260
-		draw_circle(Vector2(x, near_y - 30), 56, tc)
-		draw_circle(Vector2(x + 50, near_y - 10), 44, tc.lightened(0.08))
-		draw_rect(Rect2(x - 6, near_y - 10, 12, 40), Color("7a5a3a").lerp(Color("2a2420"), nt))
-	var poff := fposmod(tv * 0.8 - camx * 0.5, 700.0)
-	for k in int(sz.x / 700.0) + 3:
-		var px := k * 700.0 + poff - 700
-		draw_line(Vector2(px, near_y - 170), Vector2(px, near_y + 40), Color("8a6a4a").lerp(Color("2a2420"), nt), 8)
-		draw_line(Vector2(px - 30, near_y - 150), Vector2(px + 30, near_y - 150), Color("8a6a4a").lerp(Color("2a2420"), nt), 6)
-		draw_line(Vector2(px, near_y - 150), Vector2(px + 700, near_y - 150), Color(0.2, 0.15, 0.1, 0.4), 2)
-
-
-func _layer(sz: Vector2, base: float, fac: float, amp: float, period: float, c: Color, seed: int) -> void:
-	var tv: float = g.travel
-	var camx: float = g.cam.position.x
-	var off := tv * fac - camx * fac * 0.3
-	var pts := PackedVector2Array()
-	pts.append(Vector2(0, sz.y))
-	var n := 48
-	for k in n + 1:
-		var x := sz.x * k / float(n)
-		var u := (x - off) / period
-		var y := base - amp * (0.55 + 0.3 * sin(u * TAU + seed) + 0.15 * sin(u * TAU * 2.7 + seed * 2))
-		pts.append(Vector2(x, y))
-	pts.append(Vector2(sz.x, sz.y))
-	draw_colored_polygon(pts, c)
+		draw_circle(p2 + Vector2(16, -10), 34, Color(0.42, 0.5, 0.78).lerp(Color("1c2448"), 0.5))
