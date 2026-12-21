@@ -227,7 +227,24 @@ func _process(dt: float) -> void:
 			if cb2.is_valid():
 				cb2.call()
 	_animate(dt)
+	_gap_fade(dt)
 	queue_redraw()
+
+
+## Saat berjalan melewati sambungan antargerbong, karakter memudar (seolah lewat pintu/bordes).
+func _gap_fade(dt: float) -> void:
+	var tgt := 1.0
+	if g and is_moving() and position.y < D.CAR_BOT and position.y > D.CAR_TOP and not held:
+		var n: int = g.S.wagons.size()
+		var x := position.x
+		for i in n:
+			var a: float = Train.car_x(i) + Train.car_w(i)    # ujung gerbong i
+			var b: float = Train.car_x(i + 1)                 # awal gerbong berikutnya
+			var d := 0.0
+			if x > a and x < b: d = 1.0
+			else: d = 1.0 - clampf(minf(absf(x - a), absf(x - b)) / 70.0, 0.0, 1.0)
+			tgt = minf(tgt, 1.0 - 0.8 * d)
+	pivot.modulate.a = move_toward(pivot.modulate.a, tgt, dt * 4.0) if tgt > pivot.modulate.a else tgt
 
 
 func _animate(dt: float) -> void:
