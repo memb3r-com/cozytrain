@@ -1,0 +1,45 @@
+# Cozy Train - Attendant Simulator
+
+Game simulasi pramugari kereta bergaya cozy, dibuat dengan **Godot 4.7**. Gameplay-nya mengikuti Cozy Kost (seret & lepas, kru otomatis, pengacau, upgrade), tapi tampilannya **horizontal**, jadi enak dimainkan di PC maupun HP posisi lanskap.
+
+## Cara main
+
+- **Di stasiun:** tahan calon penumpang di peron, lalu seret ke gerbong. Gerbong yang cocok disorot hijau, yang tidak cocok merah (kursi penuh atau kelasnya terlalu mahal). Ketuk penumpang tanpa menyeret untuk menaikkannya otomatis ke gerbong terbaik.
+- **Di perjalanan:** penumpang memesan kopi, teh, roti, nasi goreng, selimut, obat, dan lain-lain. Ketuk gelembung pesanan, nanti pramugari (kamu) mendatanginya. Ketuk sampah untuk menyapu, dan ketuk pengacau (tanda **!**) untuk menanganinya.
+- **Melayani / Bersihkan:** tombol ini menyalakan mode otomatis untuk karaktermu.
+- **Karyawan:** rekrut 13 jenis kru. Tab **Daftar Pengacau** berisi 15 pengacau dan kru yang bisa menangani masing-masing.
+- **Upgrade:** naikkan kelas gerbong penumpang (Ekonomi → Ekonomi Premium → Bisnis → Eksekutif → Luxury) atau naikkan level gerbong lain. Gerbong juga bisa dijual.
+- **Gerbong:** beli 9 tipe layanan penumpang dan 25 jenis gerbong fungsi. Gerbong kargo memberi pendapatan setiap tiba di stasiun, dan beberapa punya efek khusus (Pembangkit menambah 2 slot, Perawatan Rel membuat perjalanan lebih cepat, Derek mempercepat perbaikan, dst).
+- **Rating** dihitung dari mood penumpang saat turun. Mood dipengaruhi pelayanan, kebersihan, kerusakan, dan pengacau di gerbong itu.
+
+Kontrol PC: seret untuk menggeser kamera · roda mouse untuk zoom · A/D atau panah · 1/2/3 untuk kecepatan · Spasi untuk jeda.
+Kontrol HP: geser dengan satu jari · cubit untuk zoom.
+
+## Struktur
+
+```
+godot/project.godot     viewport 1920×1080 lanskap, renderer Compatibility
+godot/scripts/data.gd   SEMUA angka & daftar: tipe layanan, 25 gerbong, 13 kru, 15 pengacau, pesanan, harga
+godot/scripts/game.gd   waktu & rute, ekonomi, otak penumpang/kru/pengacau, input, simpan
+godot/scripts/train.gd  menggambar lokomotif & tiap gerbong (3 lapis: back/mid/front), posisi kursi
+godot/scripts/npc.gd    satu karakter: jalan, duduk, tidur, kerja, gelembung pesanan
+godot/scripts/spr.gd    karakter chibi & ikon dari SVG (seragam per kru, aksesori per pengacau)
+godot/scripts/bg.gd     langit, siang/malam, pemandangan parallax di balik jendela
+godot/scripts/ground.gd rel & peron stasiun
+godot/scripts/ui.gd     HUD, tombol bawah, panel Karyawan/Upgrade/Gerbong/Pengaturan
+```
+
+Progress tersimpan otomatis di `user://cozytrain_save.json` (di browser: penyimpanan situs).
+
+## Build web dari HP
+
+Workflow `.github/workflows/web-pages.yml` mengekspor versi web dan menerbitkannya ke GitHub Pages setiap ada push ke `main`.
+Atur sekali: **Settings → Pages → Source = GitHub Actions**.
+
+## Mode uji (argumen setelah `--`)
+
+```
+godot --path godot -- --fresh --demo --nointro --at=20:00 --speed=3 --wait=8 --zoom=0.6 --shot=hasil.png
+```
+
+`--fresh` mulai baru · `--demo` isi kereta contoh · `--auto` naikkan penumpang & layani otomatis · `--sheet=crew|wagons|upgrade|settings` buka panel · `--dragtest` uji seret penumpang.

@@ -1,0 +1,788 @@
+extends CanvasLayer
+## HUD (rating, level, jam & rute, uang, diamond), tombol bawah, panel menu, toast & popup.
+
+var g
+var theme_ui: Theme
+var root: Control
+var lb_rating: Label
+var lb_lv: Label
+var bar_xp: ProgressBar
+var lb_time: Label
+var ic_time: TextureRect
+var lb_status: Label
+var lb_banner: Label
+var pill_banner: PanelContainer
+var lb_money: Label
+var lb_dia: Label
+var route_box: HBoxContainer
+var btn_speed: Button
+var nav := {}
+var nav_badge := {}
+var toast_box: VBoxContainer
+var sheet: Control = null
+var sheet_kind := ""
+var sheet_arg := 0
+var sheet_tab := "kru"
+var _banner_t := 0.0
+var _portraits := {}
+
+
+func build() -> void:
+	layer = 5
+	theme_ui = Theme.new()
+	theme_ui.default_font = g.font_b
+	theme_ui.default_font_size = 30
+	theme_ui.set_color("font_color", "Label", D.C_TEXT)
+	theme_ui.set_color("font_color", "Button", D.C_TEXT)
+	theme_ui.set_color("font_hover_color", "Button", D.C_TEXT)
+	theme_ui.set_color("font_pressed_color", "Button", D.C_TEXT)
+	theme_ui.set_color("font_disabled_color", "Button", Color(0.45, 0.38, 0.32, 0.6))
+	theme_ui.set_color("font_focus_color", "Button", D.C_TEXT)
+	root = Control.new()
+	root.theme = theme_ui
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	_build_top()
+	_build_nav()
+	toast_box = VBoxContainer.new()
+	toast_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	toast_box.position = Vector2(-500, -260)
+	toast_box.size = Vector2(1000, 10)
+	toast_box.alignment = BoxContainer.ALIGNMENT_END
+	toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(toast_box)
+	toast_box.anchor_left = 0.5
+	toast_box.anchor_right = 0.5
+	toast_box.anchor_top = 1
+	toast_box.anchor_bottom = 1
+	toast_box.offset_left = -520
+	toast_box.offset_right = 520
+	toast_box.offset_top = -330
+	toast_box.offset_bottom = -170
+	toast_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+
+# ---------------------------------------------------------------- gaya
+func sb(c: Color, rad := 26, border := 4, shadow := true) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.set_corner_radius_all(rad)
+	s.border_color = D.C_LINE
+	s.set_border_width_all(border)
+	s.content_margin_left = 18
+	s.content_margin_right = 18
+	s.content_margin_top = 8
+	s.content_margin_bottom = 8
+	if shadow:
+		s.shadow_color = Color(0.35, 0.24, 0.16, 0.35)
+		s.shadow_offset = Vector2(0, 5)
+		s.shadow_size = 1
+	s.anti_aliasing = true
+	return s
+
+
+func pill(c := D.C_CREAM) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", sb(c))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+
+func lbl(t: String, size := 30, col := D.C_TEXT, medium := false) -> Label:
+	var l := Label.new()
+	l.text = t
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	if medium:
+		l.add_theme_font_override("font", g.font)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func icon_rect(id: String, s := 46) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = Spr.icon(id, s * 2)
+	t.custom_minimum_size = Vector2(s, s)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+
+func btn(t: String, c: Color, cb: Callable, disabled := false, size := 28) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.add_theme_font_size_override("font_size", size)
+	for st in ["normal", "focus"]:
+		b.add_theme_stylebox_override(st, sb(c, 22, 4))
+	b.add_theme_stylebox_override("hover", sb(c.lightened(0.12), 22, 4))
+	b.add_theme_stylebox_override("pressed", sb(c.darkened(0.1), 22, 4, false))
+	b.add_theme_stylebox_override("disabled", sb(c.lerp(Color("d8cfc0"), 0.7), 22, 4, false))
+	b.disabled = disabled
+	b.focus_mode = Control.FOCUS_NONE
+	b.pressed.connect(cb)
+	return b
+
+
+# ---------------------------------------------------------------- HUD atas
+func _build_top() -> void:
+	var left := HBoxContainer.new()
+	left.position = Vector2(24, 18)
+	left.add_theme_constant_override("separation", 14)
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(left)
+	var pr := pill()
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 8)
+	hb.add_child(icon_rect("star", 54))
+	lb_rating = lbl("4.0", 44)
+	hb.add_child(lb_rating)
+	pr.add_child(hb)
+	left.add_child(pr)
+	var pl := pill()
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 2)
+	lb_lv = lbl("Lv. 1", 36)
+	vb.add_child(lb_lv)
+	bar_xp = ProgressBar.new()
+	bar_xp.custom_minimum_size = Vector2(150, 16)
+	bar_xp.show_percentage = false
+	var bg := sb(Color("e8dcc6"), 8, 2, false)
+	bg.content_margin_top = 0
+	bg.content_margin_bottom = 0
+	bar_xp.add_theme_stylebox_override("background", bg)
+	var fl := sb(Color("e0614a"), 8, 0, false)
+	bar_xp.add_theme_stylebox_override("fill", fl)
+	bar_xp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(bar_xp)
+	pl.add_child(vb)
+	left.add_child(pl)
+
+	# tengah
+	var mid := VBoxContainer.new()
+	mid.anchor_left = 0.5
+	mid.anchor_right = 0.5
+	mid.offset_left = -440
+	mid.offset_right = 440
+	mid.offset_top = 16
+	mid.alignment = BoxContainer.ALIGNMENT_BEGIN
+	mid.add_theme_constant_override("separation", 8)
+	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(mid)
+	var pt := pill()
+	pt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var th := HBoxContainer.new()
+	th.add_theme_constant_override("separation", 10)
+	ic_time = icon_rect("sun", 46)
+	th.add_child(ic_time)
+	lb_time = lbl("07:00 - Sunshine Route", 36)
+	th.add_child(lb_time)
+	pt.add_child(th)
+	mid.add_child(pt)
+	var ps := pill(D.C_CREAM2)
+	ps.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	lb_status = lbl("", 26, D.C_TEXT, true)
+	ps.add_child(lb_status)
+	mid.add_child(ps)
+	pill_banner = pill(Color("fffaf0"))
+	pill_banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	lb_banner = lbl("", 26, D.C_TEXT, true)
+	lb_banner.autowrap_mode = TextServer.AUTOWRAP_OFF
+	pill_banner.add_child(lb_banner)
+	mid.add_child(pill_banner)
+	pill_banner.modulate.a = 0
+
+	# kanan
+	var right := HBoxContainer.new()
+	right.anchor_left = 1
+	right.anchor_right = 1
+	right.offset_left = -720
+	right.offset_right = -24
+	right.offset_top = 18
+	right.alignment = BoxContainer.ALIGNMENT_END
+	right.add_theme_constant_override("separation", 14)
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(right)
+	var pm := pill()
+	var mh := HBoxContainer.new()
+	mh.add_child(icon_rect("coin", 48))
+	lb_money = lbl("0", 38)
+	mh.add_child(lb_money)
+	pm.add_child(mh)
+	right.add_child(pm)
+	var pd := pill()
+	var dh := HBoxContainer.new()
+	dh.add_child(icon_rect("dia", 46))
+	lb_dia = lbl("0", 38)
+	dh.add_child(lb_dia)
+	pd.add_child(dh)
+	right.add_child(pd)
+	btn_speed = btn("x1", D.C_CREAM, func(): _cycle_speed(), false, 32)
+	right.add_child(btn_speed)
+	var gear := btn("", D.C_CREAM, func(): open_sheet("settings"))
+	gear.icon = Spr.icon("gear", 46)
+	right.add_child(gear)
+	# strip rute di bawah uang
+	var rp := pill()
+	rp.position = Vector2(24, 116)
+	root.add_child(rp)
+	route_box = HBoxContainer.new()
+	route_box.add_theme_constant_override("separation", 6)
+	route_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	rp.add_child(route_box)
+
+
+func _cycle_speed() -> void:
+	var v: float = g.speed
+	g.set_speed(2.0 if v < 1.5 else (3.0 if v < 2.5 else 1.0))
+
+
+func refresh_speed() -> void:
+	btn_speed.text = "x%d" % int(g.speed)
+
+
+# ---------------------------------------------------------------- tombol bawah
+func _build_nav() -> void:
+	var hb := HBoxContainer.new()
+	hb.anchor_left = 0.5
+	hb.anchor_right = 0.5
+	hb.anchor_top = 1
+	hb.anchor_bottom = 1
+	hb.offset_left = -880
+	hb.offset_right = 880
+	hb.offset_top = -138
+	hb.offset_bottom = -20
+	hb.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb.add_theme_constant_override("separation", 22)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hb)
+	var items := [["serve", "Melayani", D.C_GREEN], ["clean", "Bersihkan", D.C_BLUE], ["crew", "Karyawan", D.C_ORANGE], ["up", "Upgrade", D.C_YELLOW], ["wagon", "Gerbong", D.C_CREAM]]
+	for it in items:
+		var id: String = it[0]
+		var b := btn(it[1], it[2], func(): _nav(id), false, 34)
+		b.icon = Spr.icon(id if id != "clean" else "broom", 64)
+		b.custom_minimum_size = Vector2(320, 112)
+		b.add_theme_constant_override("h_separation", 12)
+		b.expand_icon = false
+		hb.add_child(b)
+		nav[id] = b
+		var badge := lbl("", 22, Color.WHITE)
+		badge.add_theme_stylebox_override("normal", sb(D.C_RED, 14, 3, false))
+		badge.position = Vector2(262, -14)
+		badge.visible = false
+		b.add_child(badge)
+		nav_badge[id] = badge
+
+
+func _nav(id: String) -> void:
+	match id:
+		"serve":
+			g.S.auto_serve = not g.S.auto_serve
+			toast("Melayani otomatis: " + ("NYALA — kamu mendatangi pesanan terdekat" if g.S.auto_serve else "MATI — ketuk gelembung pesanan sendiri"))
+			_nav_style()
+		"clean":
+			g.S.auto_clean = not g.S.auto_clean
+			toast("Bersih-bersih otomatis: " + ("NYALA" if g.S.auto_clean else "MATI — ketuk sampah untuk menyapu"))
+			_nav_style()
+		"crew": open_sheet("crew")
+		"up": open_sheet("upgrade")
+		"wagon": open_sheet("wagons")
+
+
+func _nav_style() -> void:
+	for id in ["serve", "clean"]:
+		var on: bool = g.S.auto_serve if id == "serve" else g.S.auto_clean
+		var b: Button = nav[id]
+		var c: Color = D.C_GREEN if id == "serve" else D.C_BLUE
+		var s := sb(c.lightened(0.15) if on else c, 22, 7 if on else 4)
+		if on: s.border_color = Color("fff4b0")
+		b.add_theme_stylebox_override("normal", s)
+		b.text = ("Melayani" if id == "serve" else "Bersihkan") + (" (Auto)" if on else "")
+
+
+# ---------------------------------------------------------------- per frame
+func _process(dt: float) -> void:
+	if g == null or root == null:
+		return
+	var S: Dictionary = g.S
+	lb_rating.text = ("%.1f" % float(S.rating))
+	lb_lv.text = "Lv. %d" % int(S.lv)
+	bar_xp.max_value = D.xp_need(int(S.lv))
+	bar_xp.value = float(S.xp)
+	var m := int(S.min)
+	lb_time.text = "%02d:%02d - %s" % [m / 60, m % 60, g.route().name]
+	ic_time.texture = Spr.icon("sun" if g.night < 0.5 else "moon", 92)
+	if S.phase == "stop":
+		lb_status.text = "Berhenti di %s · berangkat %d mnt · %d menunggu" % [g.station_name(), maxi(0, int(ceil(D.STOP_MIN - float(S.pt)))), g.waiting.size()]
+	else:
+		lb_status.text = "Menuju %s · %d mnt" % [g.station_name(1), maxi(0, int(ceil(g.leg_len() - float(S.pt))))]
+	lb_money.text = D.short(float(S.money)) if absf(float(S.money)) >= 1e6 else D.rp(float(S.money)).replace("Rp ", "")
+	lb_money.add_theme_color_override("font_color", D.C_RED if float(S.money) < 0 else D.C_TEXT)
+	lb_dia.text = str(int(S.dia))
+	if _banner_t > 0:
+		_banner_t -= dt
+		pill_banner.modulate.a = clampf(_banner_t, 0, 1)
+	# badge jumlah tugas
+	var reqs := 0
+	for p in g.passengers:
+		if p.d.req != "": reqs += 1
+	_badge("serve", reqs)
+	_badge("clean", g.trash.size())
+	_badge("crew", g.kacau.size())
+	_route_strip()
+
+
+func _badge(id: String, n: int) -> void:
+	var b: Label = nav_badge[id]
+	b.visible = n > 0
+	b.text = " %d " % n
+
+
+var _route_key := ""
+func _route_strip() -> void:
+	var k := "%s|%d|%s" % [g.route().name, int(g.S.si), g.S.phase]
+	if k == _route_key:
+		return
+	_route_key = k
+	for c in route_box.get_children():
+		c.queue_free()
+	var stop: bool = g.S.phase == "stop"
+	route_box.add_child(icon_rect("dot_on" if stop else "dot", 22))
+	route_box.add_child(lbl(g.station_name(0), 22, D.C_RED if stop else D.C_TEXT, true))
+	route_box.add_child(lbl("- - - >" if not stop else "- - - -", 22, Color("b9a690")))
+	route_box.add_child(icon_rect("dot" if stop else "dot_on", 22))
+	route_box.add_child(lbl(g.station_name(1), 22, D.C_TEXT if stop else D.C_RED, true))
+
+
+func set_banner(t: String) -> void:
+	lb_banner.text = t
+	_banner_t = 5.0
+	pill_banner.modulate.a = 1
+
+
+func toast(t: String) -> void:
+	var p := pill(Color("fff4dc"))
+	p.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var l := lbl(t, 28, D.C_TEXT, true)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(min(900, g.font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x + 10), 0)
+	p.add_child(l)
+	toast_box.add_child(p)
+	while toast_box.get_child_count() > 3:
+		toast_box.get_child(0).queue_free()
+		toast_box.remove_child(toast_box.get_child(0))
+	var tw := create_tween()
+	tw.tween_interval(2.6)
+	tw.tween_property(p, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(p.queue_free)
+
+
+# ---------------------------------------------------------------- panel (sheet)
+func open_sheet(kind: String, arg := 0) -> void:
+	close_sheet()
+	sheet_kind = kind
+	sheet_arg = arg
+	var dim := ColorRect.new()
+	dim.color = Color(0.15, 0.1, 0.06, 0.45)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.gui_input.connect(func(e):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: close_sheet())
+	root.add_child(dim)
+	sheet = dim
+	var pn := PanelContainer.new()
+	pn.add_theme_stylebox_override("panel", sb(D.C_CREAM, 34, 6))
+	pn.anchor_left = 0.5
+	pn.anchor_right = 0.5
+	pn.anchor_top = 0.5
+	pn.anchor_bottom = 0.5
+	pn.offset_left = -760
+	pn.offset_right = 760
+	pn.offset_top = -470
+	pn.offset_bottom = 470
+	pn.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.add_child(pn)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	pn.add_child(vb)
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	var title := lbl("", 48)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var info := lbl("", 28, D.C_TEXT, true)
+	head.add_child(info)
+	head.add_child(btn("Tutup", D.C_PINK, func(): close_sheet()))
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 10)
+	vb.add_child(tabs)
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(sc)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 10)
+	sc.add_child(list)
+	match kind:
+		"crew": _sheet_crew(title, info, tabs, list)
+		"upgrade": _sheet_upgrade(title, info, list)
+		"wagons": _sheet_wagons(title, info, list)
+		"wagon": _sheet_wagon(title, info, list, arg)
+		"settings": _sheet_settings(title, info, list)
+	g.tf.focus = arg + 1 if kind == "wagon" else -1
+
+
+func close_sheet() -> void:
+	if sheet:
+		sheet.queue_free()
+		sheet = null
+	sheet_kind = ""
+	if g and g.tf:
+		g.tf.focus = -1
+
+
+func _reopen() -> void:
+	var k := sheet_kind
+	var a := sheet_arg
+	if k != "":
+		open_sheet(k, a)
+
+
+func open_wagon(idx: int) -> void:
+	open_sheet("wagon", idx)
+
+
+func _row(list: VBoxContainer, tex: Texture2D, title: String, desc: String, right: Array, locked := false) -> void:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", sb(Color("fffaf0") if not locked else Color("ece3d3"), 22, 3, false))
+	list.add_child(pc)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 18)
+	pc.add_child(hb)
+	if tex:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.custom_minimum_size = Vector2(96, 110)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		if locked: tr.modulate = Color(0.4, 0.4, 0.4, 0.7)
+		hb.add_child(tr)
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_child(lbl(title, 32))
+	var d := lbl(desc, 24, Color("7a6050"), true)
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(d)
+	hb.add_child(vb)
+	var rv := VBoxContainer.new()
+	rv.alignment = BoxContainer.ALIGNMENT_CENTER
+	rv.add_theme_constant_override("separation", 6)
+	for r in right:
+		rv.add_child(r)
+	hb.add_child(rv)
+
+
+func _section(list: VBoxContainer, t: String) -> void:
+	var l := lbl(t, 34, Color("a0522d"))
+	list.add_child(l)
+
+
+func _portrait(role: String, kacau := "") -> Texture2D:
+	var k := role + "|" + kacau
+	if not _portraits.has(k):
+		var L := Spr.random_look(role, kacau)
+		_portraits[k] = Spr.tex(L, "stand")
+	return _portraits[k]
+
+
+func _wagon_icon(w: Dictionary) -> Texture2D:
+	var c := "e07a5f"
+	var t: String = w.get("type", "penumpang")
+	if t == "penumpang":
+		c = D.TIERS[w.get("tier", "eko")].seat
+	elif D.SPECIAL.has(t):
+		c = D.SPECIAL[t].col
+	elif D.WAGONS[t].has("col"):
+		c = D.WAGONS[t].col
+	elif t == "makan":
+		c = "c96a5a"
+	elif t == "restorasi":
+		c = "b9835a"
+	return Spr.icon("wagon:" + c, 120)
+
+
+# ---------- Karyawan
+func _sheet_crew(title: Label, info: Label, tabs: HBoxContainer, list: VBoxContainer) -> void:
+	title.text = "Karyawan"
+	var pay := 0
+	for c in g.S.crew: pay += int(D.CREW[c.role].pay)
+	info.text = "Gaji/hari: %s   " % D.rp(pay)
+	for t in [["kru", "Kru Kereta"], ["kacau", "Daftar Pengacau"]]:
+		var id: String = t[0]
+		tabs.add_child(btn(t[1], D.C_ORANGE if sheet_tab == id else D.C_CREAM2, func():
+			sheet_tab = id
+			_reopen()))
+	if sheet_tab == "kru":
+		for role in D.CREW_ORDER:
+			var cd: Dictionary = D.CREW[role]
+			var have: int = g.crew_count(role)
+			var locked := int(g.S.lv) < int(cd.lv)
+			var right := []
+			right.append(lbl("%d / %d" % [have, cd.max], 28))
+			if role == "masinis":
+				right.append(lbl("Lv. masinis %d" % int(g.S.masinis_lv), 22, D.C_TEXT, true))
+				var mc := 300000 * int(g.S.masinis_lv)
+				right.append(btn("Latih (%s)" % D.short(mc), D.C_YELLOW, func():
+					if int(g.S.masinis_lv) >= 5:
+						toast("Masinis sudah paling senior")
+					elif g.spend(mc):
+						g.S.masinis_lv = int(g.S.masinis_lv) + 1
+						toast("Perjalanan lebih cepat!")
+					_reopen(), int(g.S.masinis_lv) >= 5))
+			elif locked:
+				right.append(lbl("Terbuka Lv. %d" % cd.lv, 24, D.C_RED))
+			else:
+				right.append(btn("Rekrut %s" % D.short(cd.cost), D.C_GREEN, func():
+					g.hire(role)
+					_reopen(), have >= int(cd.max)))
+				if have > 0:
+					right.append(btn("Pecat", D.C_PINK, func():
+						g.fire(role)
+						_reopen(), false, 22))
+			var desc: String = cd.desc + ("  · Gaji %s/hari" % D.rp(cd.pay) if int(cd.pay) > 0 else "")
+			_row(list, _portrait(role), cd.name, desc, right, locked)
+	else:
+		list.add_child(lbl("Ketuk pengacau (tanda !) untuk menanganinya sendiri, atau rekrut kru yang tepat.", 24, Color("7a6050"), true))
+		for id in D.KACAU_ORDER:
+			var kd: Dictionary = D.KACAU[id]
+			var seen: bool = id in g.S.seen
+			var by := []
+			for role in D.CREW_ORDER:
+				for c in D.CREW[role].cat:
+					if c in kd.by and not (D.CREW[role].name in by):
+						by.append(D.CREW[role].name)
+			var desc: String = (kd.desc if seen else "Belum pernah muncul.") + "\nDitangani: " + ", ".join(by) + " · Denda %s" % D.rp(kd.fine)
+			_row(list, _portrait("", id), kd.name if seen else "??? (Lv. %d)" % kd.lv, desc, [lbl("Lv. %d" % kd.lv, 26)], not seen)
+
+
+# ---------- Upgrade (daftar gerbong terpasang)
+func _sheet_upgrade(title: Label, info: Label, list: VBoxContainer) -> void:
+	title.text = "Upgrade Gerbong"
+	info.text = "Slot %d / %d   " % [g.S.wagons.size(), g.max_wagons()]
+	for i in g.S.wagons.size():
+		_wagon_row(list, i)
+
+
+func _wagon_row(list: VBoxContainer, i: int) -> void:
+	var w: Dictionary = g.S.wagons[i]
+	var right := []
+	var desc := ""
+	var k := Train.kind_of(w)
+	if k == "seat" or k == "special":
+		var ti := D.tier_info(w)
+		desc = "Kursi %d/%d · Tarif %s per stasiun · Kenyamanan +%d" % [g._occupied(i + 1), Train.seats(i + 1, w).size(), D.rp(ti.fare), ti.comfort]
+	else:
+		desc = D.WAGONS[w.type].desc
+		if int(D.WAGONS[w.type].get("income", 0)) > 0:
+			desc += " · %s per stasiun" % D.rp(float(D.WAGONS[w.type].income) * (1.0 + 0.5 * (int(w.get("lvl", 1)) - 1)))
+	var tr := 0
+	var dm := 0
+	for t in g.trash:
+		if t.wi == i + 1: tr += 1
+	for d in g.dmg:
+		if d.wi == i + 1: dm += 1
+	if tr > 0 or dm > 0:
+		desc += "\nSampah %d · Kerusakan %d" % [tr, dm]
+	var nt: String = g.next_tier(w)
+	if w.type == "penumpang":
+		if nt != "":
+			var td: Dictionary = D.TIERS[nt]
+			if int(g.S.lv) < int(td.lv):
+				right.append(lbl("%s: Lv. %d" % [td.name, td.lv], 22, D.C_RED))
+			else:
+				right.append(btn("→ %s %s" % [td.name, D.short(td.up)], D.C_YELLOW, func():
+					g.upgrade_wagon(i)
+					_reopen()))
+		else:
+			right.append(lbl("Kelas tertinggi", 22))
+	elif k == "cargo" or k == "makan" or k == "restorasi" or k == "special":
+		var lv := int(w.get("lvl", 1))
+		if lv < 3:
+			right.append(btn("Lv.%d → %d  %s" % [lv, lv + 1, D.short(float(D.WAGONS[w.type].cost) * 0.8 * lv)], D.C_YELLOW, func():
+				g.upgrade_wagon(i)
+				_reopen()))
+		else:
+			right.append(lbl("Level maks", 22))
+	right.append(btn("Lihat", D.C_BLUE, func():
+		close_sheet()
+		g.cam.position.x = Train.car_x(i + 1) + D.CAR_W / 2
+		g._clamp_cam(), false, 22))
+	right.append(btn("Jual", D.C_PINK, func():
+		g.sell_wagon(i)
+		_reopen(), false, 22))
+	_row(list, _wagon_icon(w), "%d. %s" % [i + 1, D.wagon_name(w)], desc, right)
+
+
+func _sheet_wagon(title: Label, info: Label, list: VBoxContainer, idx: int) -> void:
+	if idx >= g.S.wagons.size():
+		close_sheet()
+		return
+	var w: Dictionary = g.S.wagons[idx]
+	title.text = D.wagon_name(w)
+	info.text = "Gerbong %d   " % (idx + 1)
+	_wagon_row(list, idx)
+	var k := Train.kind_of(w)
+	if k == "seat" or k == "special":
+		_section(list, "Penumpang")
+		for p in g.passengers:
+			if p.d.wi == idx + 1:
+				var st := "Mood %d%%" % int(p.d.mood)
+				if p.d.req != "": st += " · minta " + D.ITEMS[p.d.req].name
+				st += " · turun %d stasiun lagi" % int(p.d.legs)
+				_row(list, Spr.tex(p.L, "stand", 0, p.face), p.nm, st, [])
+
+
+# ---------- Gerbong (beli)
+func _sheet_wagons(title: Label, info: Label, list: VBoxContainer) -> void:
+	title.text = "Gerbong"
+	info.text = "Slot %d / %d   " % [g.S.wagons.size(), g.max_wagons()]
+	_section(list, "1. Tipe Layanan Penumpang")
+	for it in D.SERVICE_MENU:
+		var type: String = it.w
+		var tier: String = it.get("t", "eko")
+		var wd: Dictionary = D.WAGONS[type]
+		var need := int(wd.lv)
+		var desc := ""
+		if type == "penumpang":
+			need = maxi(need, int(D.TIERS[tier].lv))
+			var td: Dictionary = D.TIERS[tier]
+			desc = "%d kursi · Tarif %s per stasiun · Kenyamanan +%d" % [td.seats, D.rp(td.fare), td.comfort]
+		elif D.SPECIAL.has(type):
+			var sd: Dictionary = D.SPECIAL[type]
+			desc = "%s · %d kursi · Tarif %s" % [wd.desc, sd.seats, D.rp(sd.fare)]
+		else:
+			desc = wd.desc
+		_buy_row(list, it.name, desc, type, tier, need)
+	_section(list, "2. Jenis Gerbong Berdasarkan Fungsi")
+	for type in D.WAGON_ORDER:
+		var wd2: Dictionary = D.WAGONS[type]
+		var desc2: String = wd2.desc
+		if int(wd2.get("income", 0)) > 0:
+			desc2 += " · %s per stasiun" % D.rp(wd2.income)
+		_buy_row(list, wd2.name, desc2, type, "eko", int(wd2.lv))
+
+
+func _buy_row(list: VBoxContainer, nm: String, desc: String, type: String, tier: String, need: int) -> void:
+	var locked := int(g.S.lv) < need
+	var wd: Dictionary = D.WAGONS[type]
+	var right := []
+	if locked:
+		right.append(lbl("Terbuka Lv. %d" % need, 24, D.C_RED))
+	else:
+		var cost: float = g.wagon_cost(type, tier)
+		var t := "Beli %s" % D.short(cost)
+		if int(wd.get("dia", 0)) > 0:
+			t = "Beli %s + %d Dia" % [D.short(cost), int(wd.dia)]
+		var full: bool = g.S.wagons.size() >= g.max_wagons()
+		var maxed: bool = wd.has("max") and g.count_wagon(type) >= int(wd.max)
+		right.append(btn(t, D.C_GREEN, func():
+			g.buy_wagon(type, tier)
+			_reopen(), full or maxed))
+		if maxed:
+			right.append(lbl("Sudah punya", 20, D.C_TEXT, true))
+	_row(list, _wagon_icon({"type": type, "tier": tier}), nm, desc, right, locked)
+
+
+# ---------- Pengaturan
+func _sheet_settings(title: Label, info: Label, list: VBoxContainer) -> void:
+	title.text = "Pengaturan"
+	var st: Dictionary = g.S.stats
+	list.add_child(lbl("Hari ke-%d · Penumpang %d · Pesanan dilayani %d · Pengacau ditangani %d · Total pendapatan %s" % [int(g.S.day), int(st.pass), int(st.served), int(st.caught), D.rp(float(st.earned))], 26, D.C_TEXT, true))
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 12)
+	for v in [1, 2, 3]:
+		hb.add_child(btn("Kecepatan x%d" % v, D.C_YELLOW if int(g.speed) == v else D.C_CREAM2, func():
+			g.set_speed(float(v))
+			_reopen()))
+	list.add_child(hb)
+	var hb2 := HBoxContainer.new()
+	hb2.add_theme_constant_override("separation", 12)
+	hb2.add_child(btn("Jeda" if not g.paused else "Lanjutkan", D.C_BLUE, func():
+		g.paused = not g.paused
+		_reopen()))
+	hb2.add_child(btn("Layar penuh", D.C_BLUE, func():
+		var m := DisplayServer.window_get_mode()
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if m == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)))
+	hb2.add_child(btn("Simpan", D.C_GREEN, func():
+		g.save()
+		toast("Tersimpan")))
+	list.add_child(hb2)
+	list.add_child(lbl("Kontrol PC: seret untuk geser · roda mouse untuk zoom · A/D atau panah · 1/2/3 kecepatan · Spasi jeda", 24, Color("7a6050"), true))
+	list.add_child(lbl("HP: geser dengan satu jari · cubit untuk zoom · tahan & seret penumpang ke gerbong", 24, Color("7a6050"), true))
+	list.add_child(btn("Mulai ulang dari awal", D.C_PINK, func():
+		popup("Hapus progress?", "Semua gerbong, kru & uang akan hilang.", "Ya, mulai ulang", func(): g.reset_game())))
+
+
+# ---------------------------------------------------------------- popup
+func popup(t: String, msg: String, ok_text := "Oke", ok_cb := Callable(), tex: Texture2D = null) -> void:
+	var dim := ColorRect.new()
+	dim.color = Color(0.15, 0.1, 0.06, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(dim)
+	var pn := PanelContainer.new()
+	pn.add_theme_stylebox_override("panel", sb(D.C_CREAM, 34, 6))
+	pn.anchor_left = 0.5
+	pn.anchor_right = 0.5
+	pn.anchor_top = 0.5
+	pn.anchor_bottom = 0.5
+	pn.offset_left = -480
+	pn.offset_right = 480
+	pn.offset_top = -280
+	pn.offset_bottom = 280
+	dim.add_child(pn)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 24)
+	pn.add_child(hb)
+	if tex:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.custom_minimum_size = Vector2(220, 340)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		hb.add_child(tr)
+	var vb := VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 16)
+	hb.add_child(vb)
+	vb.add_child(lbl(t, 46, Color("a0522d")))
+	var m := lbl(msg, 28, D.C_TEXT, true)
+	m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(m)
+	var was_paused: bool = g.paused
+	g.paused = true
+	var bh := HBoxContainer.new()
+	bh.add_theme_constant_override("separation", 12)
+	vb.add_child(bh)
+	bh.add_child(btn(ok_text, D.C_GREEN, func():
+		g.paused = was_paused
+		dim.queue_free()
+		if ok_cb.is_valid(): ok_cb.call()))
+	if ok_cb.is_valid():
+		bh.add_child(btn("Batal", D.C_CREAM2, func():
+			g.paused = was_paused
+			dim.queue_free()))
+
+
+func kacau_intro(id: String) -> void:
+	var kd: Dictionary = D.KACAU[id]
+	var by := []
+	for role in D.CREW_ORDER:
+		for c in D.CREW[role].cat:
+			if c in kd.by and not (D.CREW[role].name in by):
+				by.append(D.CREW[role].name)
+	popup("Pengacau baru: " + kd.name, kd.desc + "\n\nKetuk dia (tanda !) untuk menangani sendiri, atau rekrut: " + ", ".join(by) + ".", "Siap!", Callable(), _portrait("", id))
