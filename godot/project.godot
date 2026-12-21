@@ -9,7 +9,7 @@ config/name="Cozy Train - Attendant Simulator"
 config/description="Game simulasi pramugari kereta yang cozy."
 run/main_scene="res://boot.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-boot_splash/bg_color=Color(0.957, 0.847, 0.753, 1)
+boot_splash/bg_color=Color(0.498, 0.769, 0.918, 1)
 boot_splash/show_image=false
 
 [display]

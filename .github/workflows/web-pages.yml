@@ -37,6 +37,7 @@ jobs:
           # layar penuh di iPhone landscape (tanpa pita kosong kiri-kanan di area notch)
           sed -i 's/content="width=device-width/content="viewport-fit=cover, width=device-width/' build/web/index.html
           grep -o '<meta name="viewport"[^>]*>' build/web/index.html
+          cp godot/web_extra/splash.jpg build/web/splash.jpg
           touch build/web/.nojekyll
           ls -la build/web
       - name: Terbitkan ke branch gh-pages

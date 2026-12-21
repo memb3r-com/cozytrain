@@ -23,6 +23,7 @@ func _ready() -> void:
 	vp.add_child(load("res://main.tscn").instantiate())
 	get_viewport().size_changed.connect(_fit)
 	_fit()
+	_hide_web_loading()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--rootshot="):
 			_rootshot(a.trim_prefix("--rootshot="))
@@ -32,6 +33,15 @@ func _ready() -> void:
 func _input(ev: InputEvent) -> void:
 	vp.push_input(ev.xformed_by(box.get_global_transform().affine_inverse()), true)
 	get_viewport().set_input_as_handled()
+
+
+## Layar loading HTML (horizontal, ikut diputar saat HP tegak) ditutup setelah game tampil.
+func _hide_web_loading() -> void:
+	if not OS.has_feature("web"):
+		return
+	for i in 3:
+		await get_tree().process_frame
+	JavaScriptBridge.eval("window.ctHideLoading && window.ctHideLoading()", true)
 
 
 func _fit() -> void:
