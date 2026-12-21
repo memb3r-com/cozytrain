@@ -41,5 +41,5 @@ jobs:
           cd build/web
           git init -q -b gh-pages
           git add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "web build ${GITHUB_SHA::7}"
+          git -c user.name="github-actions[bot]" -c user.email="41898283+github-actions[bot]@users.noreply.github.com" commit -qm "web build ${GITHUB_SHA::7}"
           git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gh-pages

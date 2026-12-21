@@ -28,6 +28,8 @@ var _idle_pose := "jalan2"
 const ART_H := 168.0       # tinggi berdiri sprite ilustrasi di dunia
 static var ART := {}
 static var _art_tex := {}
+static var _cloth_sh: Shader
+var _cloth_mat: ShaderMaterial
 
 
 static func art_role(L: Dictionary) -> String:
@@ -46,7 +48,8 @@ static func art_role(L: Dictionary) -> String:
 static func art_tex(role: String, pose: String) -> Texture2D:
 	var k := role + "/" + pose
 	if not _art_tex.has(k):
-		_art_tex[k] = load("res://assets/chars/%s/%s.png" % [role, pose])
+		var path := "res://assets/chars/%s/%s.png" % [role, pose]
+		_art_tex[k] = load(path) if ResourceLoader.exists(path) else null
 	return _art_tex[k]
 
 # data permainan (diisi game.gd)
@@ -63,6 +66,7 @@ var tag_col := Color.WHITE
 var alert := false
 var fade := 1.0
 var dead := false
+var held := false          # sedang diangkat pemain (hold & drop)
 
 
 func setup(p_game, p_kind: String, look: Dictionary, p_name := "") -> void:
@@ -83,7 +87,7 @@ func setup(p_game, p_kind: String, look: Dictionary, p_name := "") -> void:
 func _art_pose() -> String:
 	if _wave_t > 0 and pose == "stand": return _idle_pose
 	match pose:
-		"walk": return "jalan1" if _frame == 0 else "diam"
+		"walk": return "jalan1" if _frame == 0 else "jalan2"
 		"work": return "marah" if face == "angry" else "bekerja"
 		"sit": return "duduk"
 		"lie": return "tidur"
@@ -107,6 +111,7 @@ func _refresh() -> void:
 		spr.texture = art_tex(art, tex_name)
 		spr.scale = Vector2(sc * facing, sc)
 		spr.position = Vector2(-float(a.ax) * sc * facing, -float(a.ay) * sc)
+		_apply_cloth(tex_name)
 		return
 	var t: Texture2D = Spr.tex(L, pose, _frame, face)
 	spr.texture = t
@@ -114,6 +119,28 @@ func _refresh() -> void:
 	spr.scale = Vector2(s * facing, s)
 	var b: Array = Spr.BOX[pose]
 	spr.position = Vector2(b[0] * K * facing, b[1] * K)
+
+
+## Warna baju beragam untuk penumpang ilustrasi (masker <pose>_mask.png dari tools/garment_masks.py).
+func _apply_cloth(tex_name: String) -> void:
+	var ci: int = L.get("cloth", -1)
+	if ci < 0 or not art.begins_with("penumpang_"):
+		spr.material = null
+		return
+	var m := art_tex(art, tex_name + "_mask")
+	if m == null:
+		spr.material = null
+		return
+	if _cloth_mat == null:
+		if _cloth_sh == null: _cloth_sh = load("res://shaders/cloth.gdshader")
+		_cloth_mat = ShaderMaterial.new()
+		_cloth_mat.shader = _cloth_sh
+		var c: Array = D.CLOTH[ci % D.CLOTH.size()]
+		_cloth_mat.set_shader_parameter("hue", c[0])
+		_cloth_mat.set_shader_parameter("sat_mul", c[1])
+		_cloth_mat.set_shader_parameter("val_mul", c[2])
+	_cloth_mat.set_shader_parameter("mask", m)
+	spr.material = _cloth_mat
 
 
 func set_pose(p: String, f := "") -> void:
@@ -181,7 +208,7 @@ func _process(dt: float) -> void:
 					facing = nf
 					_refresh()
 			_anim += dt
-			if _anim > 0.18:
+			if _anim > 0.26:
 				_anim = 0
 				_frame = 1 - _frame
 				_refresh()
@@ -201,6 +228,12 @@ func _process(dt: float) -> void:
 
 func _animate(dt: float) -> void:
 	_t += dt
+	var hs := 1.12 if held else 1.0
+	scale = scale.lerp(Vector2(hs, hs), clampf(dt * 14.0, 0, 1))
+	if held:
+		pivot.position = Vector2(0, -26 + 4 * sin(_t * 6.0))
+		pivot.rotation = 0.05 * sin(_t * 5.0)
+		return
 	if art == "":
 		pivot.position = Vector2.ZERO
 		pivot.rotation = 0
@@ -208,10 +241,9 @@ func _animate(dt: float) -> void:
 		return
 	match pose:
 		"walk":
-			# langkah: naik sedikit saat kaki merapat, goyang badan kiri-kanan
-			var ph := _anim / 0.18
-			pivot.position.y = -4.0 * sin(ph * PI) if _frame == 1 else -1.5 * sin(ph * PI)
-			pivot.rotation = 0.035 * sin(_t * 9.0) * facing
+			# langkah: cukup ganti jalan1 <-> jalan2 dengan sedikit naik-turun
+			pivot.position.y = -2.0 * sin(clampf(_anim / 0.26, 0, 1) * PI)
+			pivot.rotation = 0
 			pivot.scale = Vector2.ONE
 		"work":
 			pivot.position.y = -2.0 * absf(sin(_t * 5.0))
@@ -253,6 +285,10 @@ func _top() -> float:
 
 func _draw() -> void:
 	var top := _top()
+	if held:
+		draw_set_transform(Vector2(0, 2), 0, Vector2(1, 0.28))
+		draw_circle(Vector2.ZERO, 46, Color(0, 0, 0, 0.22))
+		draw_set_transform(Vector2.ZERO)
 	if bubble != "":
 		var c := Vector2(10 * facing, top - 38)
 		draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 22), c + Vector2(8, 22), c + Vector2(-6 * facing, 40)]), Color.WHITE)

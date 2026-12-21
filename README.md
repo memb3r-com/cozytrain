@@ -5,6 +5,8 @@ Game simulasi pramugari kereta bergaya cozy, dibuat dengan **Godot 4.7**. Gamepl
 ## Cara main
 
 - **Di stasiun:** tahan calon penumpang di peron, lalu seret ke gerbong. Gerbong yang cocok disorot hijau, yang tidak cocok merah (kursi penuh atau kelasnya terlalu mahal). Ketuk penumpang tanpa menyeret untuk menaikkannya otomatis ke gerbong terbaik.
+- **Pindah kursi:** tahan penumpang yang sudah duduk (±0,3 detik) sampai terangkat, lalu lepas di gerbong lain. Saat diseret ke tepi layar, kamera ikut bergeser.
+- **Kamera otomatis:** saat kereta melaju kamera mendekat dan mengikuti kamu; menjelang stasiun kamera menjauh supaya peron terlihat. Zoom manual menahan zoom otomatis selama 6 detik.
 - **Di perjalanan:** penumpang memesan kopi, teh, roti, nasi goreng, selimut, obat, dan lain-lain. Ketuk gelembung pesanan, nanti pramugari (kamu) mendatanginya. Ketuk sampah untuk menyapu, dan ketuk pengacau (tanda **!**) untuk menanganinya.
 - **Melayani / Bersihkan:** tombol ini menyalakan mode otomatis untuk karaktermu.
 - **Karyawan:** rekrut 13 jenis kru. Tab **Daftar Pengacau** berisi 15 pengacau dan kru yang bisa menangani masing-masing.
@@ -41,4 +43,6 @@ Workflow `.github/workflows/web-pages.yml` mengekspor versi web ke branch `gh-pa
 godot --path godot -- --fresh --demo --nointro --at=20:00 --speed=3 --wait=8 --zoom=0.6 --shot=hasil.png
 ```
 
-`--fresh` mulai baru · `--demo` isi kereta contoh · `--auto` naikkan penumpang & layani otomatis · `--sheet=crew|wagons|upgrade|settings` buka panel · `--dragtest` uji seret penumpang.
+`--fresh` mulai baru · `--demo` isi kereta contoh · `--auto` naikkan penumpang & layani otomatis · `--sheet=crew|wagons|upgrade|settings` buka panel · `--dragtest` uji seret penumpang · `--movetest` uji pindah kursi.
+
+Warna baju penumpang dibuat beragam lewat masker `*_mask.png` (dibuat oleh `tools/garment_masks.py`) dan shader `godot/shaders/cloth.gdshader`.

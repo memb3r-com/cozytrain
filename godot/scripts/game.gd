@@ -54,9 +54,19 @@ var _press := false
 var _press_pos := Vector2.ZERO
 var _press_t := 0
 var _moved := false
-var _drag_p: Npc = null
+var _drag_p: Npc = null        # penumpang yang sedang diangkat (hold & drop)
 var _drag_home := Vector2.ZERO
+var _drag_seat := false        # diangkat dari kursinya di dalam kereta
+var _hold_p: Npc = null        # calon diangkat: ditekan, menunggu tahan / geser
+const HOLD_MS := 280
+# zoom otomatis: dekat saat kereta melaju, jauh saat masuk stasiun
+var auto_zoom := true
+var _zoom_tgt := 0.9
+var _zoom_manual_t := 0.0
+const ZOOM_RUN := 1.12
+const ZOOM_STATION := 0.62
 var _mouse_w := Vector2.ZERO
+var _last_mouse := Vector2.ZERO
 var _bgl: CanvasLayer
 
 
@@ -286,6 +296,8 @@ func _process(dt: float) -> void:
 	cmod.color = Color.WHITE.lerp(Color(0.42, 0.46, 0.68), night * 0.85)
 	for lt in lights:
 		lt.energy = night * 0.65
+	_tick_zoom(dt)
+	_tick_hold(dt)
 	cam.position.y = lerpf(cam.position.y, _cam_y(), clampf(dt * 2.0, 0, 1))
 	root.position.y = sin(Time.get_ticks_msec() / 90.0) * 1.6 * clampf(vel() / 900.0, 0, 1)
 	if S.phase == "run":
@@ -313,6 +325,51 @@ func _process(dt: float) -> void:
 	if _save_t > 15:
 		_save_t = 0
 		save()
+
+
+## Zoom otomatis: saat melaju kamera mendekat, mulai mengerem menjelang stasiun kamera menjauh
+## supaya peron & seluruh kereta terlihat. Zoom manual (cubit/scroll) menahan zoom otomatis 6 detik.
+func _tick_zoom(dt: float) -> void:
+	if not auto_zoom or _args.has("zoom"):
+		return
+	if _zoom_manual_t > 0:
+		_zoom_manual_t -= dt
+		return
+	var near: bool = S.phase == "stop" or (S.phase == "run" and leg_len() - float(S.pt) < 6.0)
+	var leaving: bool = S.phase == "run" and float(S.pt) < 3.0
+	_zoom_tgt = ZOOM_STATION if (near or leaving) else ZOOM_RUN
+	var z := cam.zoom.x
+	if absf(z - _zoom_tgt) < 0.002:
+		return
+	var nz := lerpf(z, _zoom_tgt, clampf(dt * 1.6, 0, 1))
+	nz = move_toward(z, nz, dt * 0.6)
+	var c := cam.position.x
+	if _drag_p == null and S.phase == "run" and not near and player and is_instance_valid(player):
+		c = lerpf(c, player.global_position.x, clampf(dt * 1.2, 0, 1))   # ikuti pemain saat dekat
+	cam.zoom = Vector2(nz, nz)
+	cam.position.x = c
+	_clamp_cam()
+
+
+func _tick_hold(dt: float) -> void:
+	if _hold_p and _press and _drag_p == null and Time.get_ticks_msec() - _press_t >= HOLD_MS:
+		if is_instance_valid(_hold_p) and not _hold_p.dead:
+			_lift(_hold_p)
+		_hold_p = null
+	if _drag_p:
+		# geser kamera otomatis saat jari di tepi layar
+		var vs := get_viewport_rect().size
+		var sp := world_to_screen(_mouse_w)
+		var edge := 140.0
+		var v := 0.0
+		if sp.x < edge: v = -(edge - sp.x) / edge
+		elif sp.x > vs.x - edge: v = (sp.x - (vs.x - edge)) / edge
+		if v != 0.0:
+			cam.position.x += v * 1100.0 * dt / cam.zoom.x
+			_clamp_cam()
+			_view()
+			_mouse_w = get_canvas_transform().affine_inverse() * _last_mouse
+			_drag_move()
 
 
 func _night_f(m: float) -> float:
@@ -375,6 +432,9 @@ func _plat_count() -> int:
 
 
 func _depart() -> void:
+	if _drag_p and not _drag_seat:
+		_cancel_drag()
+	_hold_p = null
 	S.phase = "run"
 	S.pt = 0.0
 	var left := waiting.size()
@@ -678,6 +738,8 @@ func _stand(p: Npc) -> void:
 
 
 func _alight(p: Npc) -> void:
+	if p == _drag_p:
+		_cancel_drag()
 	seat_occ.erase("%d:%d" % [p.d.wi, p.d.si])
 	passengers.erase(p)
 	_clear_req(p)
@@ -1620,49 +1682,50 @@ func _unhandled_input(ev: InputEvent) -> void:
 			var dd: float = (ps2[0] as Vector2).distance_to(ps2[1])
 			if _pinch_d > 0:
 				_zoom_at((ps2[0] + ps2[1]) / 2.0, dd / _pinch_d)
+				_zoom_manual_t = 6.0
 			_pinch_d = dd
 			_moved = true
 		return
 	if ev is InputEventMouse:
-		_mouse_w = get_canvas_transform().affine_inverse() * (ev as InputEventMouse).position
+		_last_mouse = (ev as InputEventMouse).position
+		_mouse_w = get_canvas_transform().affine_inverse() * _last_mouse
 	if ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			_zoom_at(mb.position, 1.1)
+			_zoom_manual_t = 6.0
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			_zoom_at(mb.position, 1.0 / 1.1)
+			_zoom_manual_t = 6.0
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_press = true
 				_moved = false
 				_press_pos = mb.position
 				_press_t = Time.get_ticks_msec()
-				var wp := _mouse_w
-				for p in waiting:
-					if p.hit(wp) and not p.is_moving():
-						_drag_p = p
-						_drag_home = p.position
-						p.z_index = 30
-						break
+				_hold_p = _pick_holdable(_mouse_w)
 			else:
 				_press = false
+				var hp := _hold_p
+				_hold_p = null
 				if _drag_p:
 					_drop()
 				elif not _moved and _touches.size() < 2:
-					_tap(_mouse_w)
+					if hp and hp.d.get("state", "") == "plat":
+						_quick_board(hp)
+					else:
+						_tap(_mouse_w)
 	if ev is InputEventMouseMotion and _press and _touches.size() < 2:
 		var mm := ev as InputEventMouseMotion
 		if mm.position.distance_to(_press_pos) > 14:
 			_moved = true
+			# penumpang di peron langsung terangkat saat digeser; yang duduk harus ditahan dulu
+			if _hold_p and _drag_p == null:
+				if _hold_p.d.get("state", "") == "plat":
+					_lift(_hold_p)
+				_hold_p = null
 		if _drag_p:
-			if _moved:
-				var wp2 := _mouse_w
-				_drag_p.position = wp2 + Vector2(0, 80)
-				_drag_p.set_pose("stand")
-				var wi := wagon_at_x(wp2.x)
-				tf.hl = {}
-				if wi >= 1:
-					tf.hl[wi] = can_board(_drag_p, wi) == ""
+			_drag_move()
 		elif _moved:
 			cam.position -= mm.relative / cam.zoom.x
 			_clamp_cam()
@@ -1689,35 +1752,133 @@ func set_speed(v: float) -> void:
 	if ui: ui.refresh_speed()
 
 
+func _pick_holdable(wp: Vector2) -> Npc:
+	for p in waiting:
+		if p.hit(wp) and not p.is_moving():
+			return p
+	for p in passengers:
+		if p.d.get("state", "") == "seated" and not p.is_moving() and p.hit(wp) and not p.hit_bubble(wp):
+			return p
+	return null
+
+
+## Angkat penumpang: membesar sedikit, berbayang, mengikuti jari.
+func _lift(p: Npc) -> void:
+	_drag_p = p
+	_drag_home = p.position
+	_drag_seat = p.d.get("state", "") == "seated"
+	p.held = true
+	p.z_index = 40
+	p.path.clear()
+	p.set_pose("stand")
+	_moved = true
+	if OS.has_feature("mobile") or OS.has_feature("web"):
+		Input.vibrate_handheld(25)
+	_drag_move()
+
+
+func _drag_move() -> void:
+	var p := _drag_p
+	if p == null or not is_instance_valid(p):
+		_drag_p = null
+		return
+	var wp := _mouse_w
+	var parent_off: Vector2 = (p.get_parent() as Node2D).global_position if p.get_parent() is Node2D else Vector2.ZERO
+	p.position = wp + Vector2(0, 70) - parent_off
+	var wi := wagon_at_x(wp.x)
+	tf.hl = {}
+	if wi >= 1:
+		tf.hl[wi] = (_can_move(p, wi) if _drag_seat else can_board(p, wi)) == ""
+
+
 func _cancel_drag() -> void:
 	if _drag_p:
-		_drag_p.position = _drag_home
-		_drag_p.z_index = 8
+		var p := _drag_p
 		_drag_p = null
 		tf.hl = {}
+		_put_back(p)
+
+
+func _put_back(p: Npc) -> void:
+	p.held = false
+	p.position = _drag_home
+	if _drag_seat:
+		_sit(p)
+	else:
+		p.z_index = 8
+		p.set_pose("stand")
+
+
+func _quick_board(p: Npc) -> void:
+	var wi := best_wagon(p)
+	if wi > 0:
+		board(p, wi)
+	else:
+		toast("Tidak ada kursi yang cocok untuk %s (%s)" % [p.nm, p.tag])
 
 
 func _drop() -> void:
 	var p := _drag_p
 	_drag_p = null
 	tf.hl = {}
-	p.z_index = 8
-	if not _moved:
-		p.position = _drag_home
-		var wi := best_wagon(p)
-		if wi > 0:
-			board(p, wi)
-		else:
-			toast("Tidak ada kursi yang cocok untuk %s (%s)" % [p.nm, p.tag])
+	if not is_instance_valid(p):
 		return
+	p.held = false
 	var wi2 := wagon_at_x(_mouse_w.x)
+	if _drag_seat:
+		var why2 := _can_move(p, wi2)
+		if why2 == "":
+			_move_seat(p, wi2)
+		else:
+			if wi2 != int(p.d.wi): toast(why2)
+			_put_back(p)
+		return
+	p.z_index = 8
 	var why := can_board(p, wi2)
 	p.position = Vector2(p.position.x, D.PLATFORM_Y)
 	if why == "":
 		board(p, wi2)
 	else:
 		toast(why)
+		p.set_pose("stand")
 		p.go([_drag_home])
+
+
+## Penumpang yang sudah duduk bisa dipindah ke gerbong lain (tidak bayar lagi).
+func _can_move(p: Npc, wi: int) -> String:
+	if wi == int(p.d.wi):
+		return "Tetap di gerbong yang sama"
+	return can_board(p, wi)
+
+
+func _move_seat(p: Npc, wi: int) -> void:
+	var w: Dictionary = S.wagons[wi - 1]
+	var ss := Train.seats(wi, w)
+	var x := _mouse_w.x
+	var si := -1
+	var near := 1e9
+	for k in ss.size():
+		if not seat_occ.has("%d:%d" % [wi, k]):
+			var dd := absf(ss[k].fx - x)
+			if dd < near:
+				near = dd
+				si = k
+	if si < 0:
+		_put_back(p)
+		return
+	var old_c: float = D.tier_info(S.wagons[int(p.d.wi) - 1]).comfort
+	seat_occ.erase("%d:%d" % [p.d.wi, p.d.si])
+	seat_occ["%d:%d" % [wi, si]] = p
+	p.d.wi = wi
+	p.d.si = si
+	var nc: float = D.tier_info(w).comfort
+	p.d.mood = clampf(float(p.d.mood) + clampf(nc - old_c, -15, 15) + (10.0 if p.d.want == w.type else 0.0), 0, 100)
+	p.d.state = "board"
+	p.z_index = 3
+	p.position = Vector2(clampf(x, Train.car_x(wi) + 40, Train.car_x(wi) + Train.car_w(wi) - 40) - root.position.x, D.FLOOR_Y)
+	p.set_pose("stand")
+	p.go([Vector2(ss[si].fx, D.FLOOR_Y)], func(): _sit(p))
+	float_text(p.global_position + Vector2(0, -220), "Pindah ke " + D.wagon_name(w), D.C_GREEN)
 
 
 func _tap(wp: Vector2) -> void:
@@ -1860,6 +2021,44 @@ func _shot_after(sec: float) -> void:
 			await get_tree().process_frame
 		print("after money ", S.money, " pass ", passengers.size())
 		await get_tree().create_timer(3).timeout
+	if _args.has("movetest"):
+		await get_tree().create_timer(2).timeout
+		auto_zoom = false
+		cam.zoom = Vector2(0.6, 0.6)
+		cam.position.x = 1800
+		_clamp_cam()
+		await get_tree().create_timer(0.3).timeout
+		for p in passengers:
+			if p.d.state != "seated": continue
+			var sp := world_to_screen(p.global_position + Vector2(0, -50))
+			if sp.x < 100 or sp.x > 1800: continue
+			print("move from wagon ", p.d.wi, " ", p.nm)
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = true
+			e.position = sp
+			e.global_position = sp
+			Input.parse_input_event(e)
+			await get_tree().create_timer(0.5).timeout
+			print("held ", p.held, " sp ", sp, " mw ", _mouse_w, " cam ", cam.position, cam.zoom)
+			var tgt := sp + Vector2(1150 if sp.x < 900 else -1150, 0)
+			for i in 8:
+				var m := InputEventMouseMotion.new()
+				m.position = sp.lerp(tgt, (i + 1) / 8.0)
+				m.global_position = m.position
+				m.relative = (tgt - sp) / 8.0
+				m.button_mask = MOUSE_BUTTON_MASK_LEFT
+				Input.parse_input_event(m)
+				await get_tree().process_frame
+			var r := InputEventMouseButton.new()
+			r.button_index = MOUSE_BUTTON_LEFT
+			r.pressed = false
+			r.position = tgt
+			r.global_position = tgt
+			Input.parse_input_event(r)
+			await get_tree().process_frame
+			print("now wagon ", p.d.wi, " state ", p.d.state, " tgtw ", wagon_at_x(_mouse_w.x), " why ", _can_move(p, wagon_at_x(_mouse_w.x)), " mw ", _mouse_w, " tgt ", tgt)
+			break
 	if _args.has("camx"):
 		cam.position.x = float(_args.camx)
 	if _args.has("zoom"):

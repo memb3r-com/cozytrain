@@ -2,6 +2,12 @@ class_name D
 extends RefCounted
 ## Semua angka, daftar & koordinat Cozy Train. Ubah keseimbangan game cukup di sini.
 
+## Warna baju penumpang ilustrasi: [hue 0..1, pengali saturasi, pengali terang]
+const CLOTH := [
+	[0.00, 1.1, 1.0], [0.06, 1.2, 1.0], [0.12, 1.2, 1.0], [0.25, 0.9, 0.95], [0.36, 1.0, 0.9],
+	[0.47, 1.0, 0.95], [0.58, 1.0, 1.0], [0.63, 1.1, 0.75], [0.74, 0.9, 0.95], [0.86, 1.0, 1.0],
+	[0.93, 0.8, 1.05], [0.08, 0.15, 0.85], [0.60, 0.2, 0.55], [0.03, 0.9, 0.6],
+]
 const SAVE_PATH := "user://cozytrain_save.json"
 const SAVE_VER := 1
 
