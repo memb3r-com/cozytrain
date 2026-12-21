@@ -5,7 +5,7 @@ extends RefCounted
 
 static var _cache := {}
 const LN := "#5a3e2b"
-const RES := 1.6   # resolusi render; sprite di-skala 1/RES
+static var RES := 1.6   # resolusi render; sprite di-skala 1/RES (alat sheet menaikkannya)
 
 
 static func random_look(role := "", kacau := "") -> Dictionary:

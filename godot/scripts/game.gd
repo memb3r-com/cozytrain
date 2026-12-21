@@ -57,6 +57,7 @@ var _moved := false
 var _drag_p: Npc = null
 var _drag_home := Vector2.ZERO
 var _mouse_w := Vector2.ZERO
+var _bgl: CanvasLayer
 
 
 # ================================================================ siap
@@ -78,6 +79,12 @@ func _ready() -> void:
 		S.min = float(hm[0]) * 60 + (float(hm[1]) if hm.size() > 1 else 0.0)
 	if _args.has("speed"):
 		speed = float(_args.speed)
+	if _args.has("sheets"):
+		_bgl.visible = false
+		RenderingServer.set_default_clear_color(Color("fbf3e4"))
+		S.min = 12 * 60.0
+		_export_sheets.call_deferred(str(_args.sheets))
+		return
 	_rebuild_lights()
 	_spawn_crew_all()
 	_spawn_player()
@@ -107,6 +114,7 @@ func _ready() -> void:
 
 func _build_scene() -> void:
 	var bgl := CanvasLayer.new()
+	_bgl = bgl
 	bgl.layer = -10
 	add_child(bgl)
 	var bg := Control.new()
@@ -255,7 +263,7 @@ func _update_plat_off() -> void:
 
 
 func _process(dt: float) -> void:
-	if S.is_empty():
+	if S.is_empty() or ui == null:
 		return
 	_view()
 	if paused:
@@ -1754,3 +1762,77 @@ func _shot_after(sec: float) -> void:
 	print("SHOT ", _args.shot)
 	if not _args.has("keep"):
 		get_tree().quit()
+
+
+# ================================================================ alat: ekspor sheet pose & gerbong untuk desain ulang
+func _export_sheets(out: String) -> void:
+	DirAccess.make_dir_recursive_absolute(out + "/chars")
+	DirAccess.make_dir_recursive_absolute(out + "/wagons")
+	# --- karakter (resolusi tinggi, latar transparan)
+	Spr.RES = 4.0
+	Spr._cache.clear()
+	var chars := []
+	var pl := Spr.random_look("pemain")
+	pl.fem = true
+	pl.style = "bun"
+	pl.glasses = false
+	chars.append(["pemain", "Pemain (Pramugari)", pl])
+	for r in D.CREW_ORDER:
+		var L := Spr.random_look(r)
+		L.glasses = false
+		L.age = "adult"
+		chars.append(["kru_" + r, D.CREW[r].name, L])
+	for k in D.KACAU_ORDER:
+		var L2 := Spr.random_look("", k)
+		L2.glasses = false
+		L2.age = "adult"
+		chars.append(["pengacau_" + k, D.KACAU[k].name, L2])
+	var samples := [["pria", false, "adult", "short"], ["wanita", true, "adult", "long"], ["anak", false, "kid", "spiky"], ["lansia", true, "old", "bun"], ["pria_tas", false, "adult", "side"], ["wanita_kacamata", true, "adult", "bob"]]
+	for smp in samples:
+		var L3 := Spr.random_look()
+		L3.fem = smp[1]
+		L3.age = smp[2]
+		L3.style = smp[3]
+		L3.bag = smp[0] == "pria_tas"
+		L3.glasses = smp[0] == "wanita_kacamata" or smp[2] == "old"
+		if smp[2] == "old": L3.hair = "b8b8b8"
+		chars.append(["penumpang_" + smp[0], "Penumpang " + str(smp[0]).replace("_", " "), L3])
+	var poses := [["stand", 0, "happy"], ["walk", 0, "happy"], ["walk", 1, "happy"], ["sit", 0, "happy"], ["work", 0, "happy"], ["lie", 0, "sleepy"], ["stand", 0, "neutral"], ["stand", 0, "angry"]]
+	var idx := []
+	for c in chars:
+		for ps in poses:
+			var t: Texture2D = Spr.tex(c[2], ps[0], ps[1], ps[2])
+			var nm := "%s_%s%s_%s" % [c[0], ps[0], str(ps[1]) if ps[0] == "walk" else "", ps[2]]
+			t.get_image().save_png(out + "/chars/" + nm + ".png")
+		idx.append({"id": c[0], "name": c[1]})
+	# --- gerbong
+	var list := []
+	for t in D.TIER_ORDER: list.append({"type": "penumpang", "tier": t, "lvl": 1})
+	for t in ["sleeper", "panoramic", "wisata", "makan", "restorasi"]: list.append({"type": t, "lvl": 1})
+	for t in D.WAGON_ORDER:
+		if D.WAGONS[t].kind == "cargo": list.append({"type": t, "lvl": 1})
+	S.wagons = list
+	S.phase = "run"
+	S.pt = 30.0
+	paused = true
+	var widx := []
+	for i in list.size() + 1:
+		var w := Train.car_w(i)
+		var z := minf(1920.0 / (w + 140.0), 1.62)
+		cam.zoom = Vector2(z, z)
+		cam.position = Vector2(Train.car_x(i) + w / 2.0, 585.0)
+		plat_node.visible = false
+		plat_off = 99999.0
+		_view()
+		for _f in 4:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var img := get_viewport().get_texture().get_image()
+		var nm2 := "00_lokomotif" if i == 0 else "%02d_%s" % [i, (list[i - 1].type + ("_" + list[i - 1].tier if list[i - 1].has("tier") else ""))]
+		img.save_png(out + "/wagons/" + nm2 + ".png")
+		widx.append({"file": nm2, "name": "Lokomotif" if i == 0 else D.wagon_name(list[i - 1])})
+	var f := FileAccess.open(out + "/index.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"chars": idx, "wagons": widx}))
+	f.close()
+	print("SHEETS DONE")
+	get_tree().quit()
