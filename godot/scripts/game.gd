@@ -966,7 +966,9 @@ func _tick_chat(gm: float) -> void:
 			var line: Array = D.CHAT_PASS.pick_random()
 			a.say(line[0], 2.2)
 			var bb := b
-			get_tree().create_timer(1.6 / maxf(speed, 1.0)).timeout.connect(func(): if is_instance_valid(bb): bb.say(line[1], 2.2))
+			get_tree().create_timer(1.6 / maxf(speed, 1.0)).timeout.connect(func():
+				if is_instance_valid(a): a.say_t = minf(a.say_t, 0.3)
+				if is_instance_valid(bb): bb.say(line[1], 2.2))
 			return
 	var free := crew.filter(func(c): return not c.busy and not c.dead and c.say_t <= 0 and c.d.role != "masinis")
 	if free.size() >= 2:
@@ -978,7 +980,9 @@ func _tick_chat(gm: float) -> void:
 			var l2: Array = D.CHAT_CREW.pick_random()
 			c1.say(l2[0], 2.0)
 			var cc := c2
-			get_tree().create_timer(1.4 / maxf(speed, 1.0)).timeout.connect(func(): if is_instance_valid(cc): cc.say(l2[1], 2.0))
+			get_tree().create_timer(1.4 / maxf(speed, 1.0)).timeout.connect(func():
+				if is_instance_valid(c1): c1.say_t = minf(c1.say_t, 0.3)
+				if is_instance_valid(cc): cc.say(l2[1], 2.0))
 
 
 func _tick_passengers(gm: float) -> void:
@@ -1957,7 +1961,9 @@ func _start_job(n: Npc, j: Dictionary) -> void:
 			var line: Array = D.CHAT_PLAYER.pick_random()
 			n.say(line[0], 1.6)
 			var op: Npc = j.o
-			get_tree().create_timer(1.3).timeout.connect(func(): if is_instance_valid(op): op.say(line[1], 2.2))
+			get_tree().create_timer(1.3).timeout.connect(func():
+				if is_instance_valid(n): n.say_t = minf(n.say_t, 0.3)
+				if is_instance_valid(op): op.say(line[1], 2.2))
 		var o_x: float = j.o.position.x if j.t in ["req", "kacau", "greet", "guide", "call", "chat"] else (n.position.x + 1.0 if j.t in ["prep", "restock"] else j.o.x)
 		n.facing = 1 if o_x > n.position.x else -1
 		n.face = "angry" if j.t == "kacau" else "happy"
