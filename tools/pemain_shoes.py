@@ -48,3 +48,28 @@ for f in ["diam", "jalan1", "jalan1b", "jalan2", "jalan2b", "bekerja", "marah", 
     out[shoe, 3] = 255
     Image.fromarray(out.astype(np.uint8)).save(p)
     print(f, int(shoe.sum()))
+
+# pose "datar" memakai celana biru di bawah rok: jadikan stoking abu-abu seperti pose lain
+p = os.path.join(ROOT, "godot/assets/chars/pemain/datar.png")
+a = np.asarray(Image.open(p).convert("RGBA")).astype(float)
+h = a.shape[0]
+widths = (a[:, :, 3] > 40).sum(1)
+ys = np.where(widths > 0)[0]
+bottom = ys.max()
+y0 = int(h * 0.7)
+hem = y0 + int(np.argmax(widths[y0:] < widths[y0:int(h * 0.8)].max() * 0.7))
+shoe_top = int(bottom - h * 0.085)
+rgb = a[:, :, :3]
+mx = rgb.max(2)
+mn = rgb.min(2)
+blue = (rgb[:, :, 2] > rgb[:, :, 0] + 12) & (a[:, :, 3] > 40)
+reg = np.zeros(blue.shape, bool)
+reg[hem + 1: shoe_top + 2] = True
+m = reg & blue
+lum = (rgb[:, :, 0] * 0.3 + rgb[:, :, 1] * 0.59 + rgb[:, :, 2] * 0.11) / 255
+st = np.array([113.0, 93.0, 83.0])
+ref = np.median(lum[m]) if m.any() else 0.3
+new = st[None, None, :] * np.clip(lum / max(ref, 1e-3), 0.55, 1.35)[:, :, None]
+a[m, :3] = np.clip(new[m], 0, 255)
+Image.fromarray(a.astype(np.uint8)).save(p)
+print("datar stoking", int(m.sum()), "hem", hem)
