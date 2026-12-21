@@ -22,7 +22,7 @@ func _draw() -> void:
 		var sc := 2.0
 		var y0 := D.RAIL_Y - 4.0 - (543.0 - 488.0) * sc     # baris rel depan di gambar = D.RAIL_Y - 4
 		var hh := 152.0 * sc
-		var src_l := fposmod((l - float(g.travel)) / sc, 1493.0 * 2.0)
+		var src_l := fposmod((l - float(g.vtravel)) / sc, 1493.0 * 2.0)
 		draw_texture_rect_region(RAIL, Rect2(l, y0, r - l, hh), Rect2(src_l, 0, (r - l) / sc, 152))
 		draw_rect(Rect2(l, y0 + hh - 2, r - l, 3000), Color("8f9e5a"))
 		return

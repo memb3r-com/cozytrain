@@ -13,6 +13,7 @@ var speed := 1.0
 var paused := false
 var night := 0.0
 var travel := 0.0
+var vtravel := 0.0        # jarak untuk gambar (rel, pemandangan, roda); lebih pelan di Mode Nyaman
 var plat_off := 0.0
 var plat_back: Node2D
 var view_l := 0.0
@@ -306,6 +307,7 @@ func _process(dt: float) -> void:
 		_pay_salaries()
 	S.pt += gm
 	travel += vel() * gm
+	vtravel += vel() * gm * (COMFORT_SCROLL if comfort() else 1.0)
 	_update_plat_off()
 	night = _night_f(S.min)
 	cmod.color = Color.WHITE.lerp(Color(0.42, 0.46, 0.68), night * 0.85)
@@ -314,7 +316,7 @@ func _process(dt: float) -> void:
 	_tick_zoom(dt)
 	_tick_hold(dt)
 	cam.position.y = lerpf(cam.position.y, _cam_y(), clampf(dt * 2.0, 0, 1))
-	root.position.y = sin(Time.get_ticks_msec() / 90.0) * 1.6 * clampf(vel() / 900.0, 0, 1)
+	root.position.y = 0.0 if comfort() else sin(Time.get_ticks_msec() / 90.0) * 1.6 * clampf(vel() / 900.0, 0, 1)
 	if S.phase == "run":
 		if S.pt >= leg_len():
 			_arrive()
@@ -344,8 +346,22 @@ func _process(dt: float) -> void:
 
 ## Zoom otomatis: saat melaju kamera mendekat, mulai mengerem menjelang stasiun kamera menjauh
 ## supaya peron & seluruh kereta terlihat. Zoom manual (cubit/scroll) menahan zoom otomatis 6 detik.
+## Mode Nyaman (bawaan): tanpa getaran, rel & pemandangan bergeser pelan, tanpa zoom otomatis,
+## kamera tidak mengikuti sendiri, lemparan geser pendek. Bisa dimatikan di Pengaturan.
+const COMFORT_SCROLL := 0.25
+
+
+func comfort() -> bool:
+	return bool(S.get("comfort", true)) if not S.is_empty() else true
+
+
+func set_comfort(on: bool) -> void:
+	S.comfort = on
+	save()
+
+
 func _tick_zoom(dt: float) -> void:
-	if not auto_zoom or _args.has("zoom"):
+	if not auto_zoom or _args.has("zoom") or comfort():
 		return
 	if _zoom_manual_t > 0:
 		_zoom_manual_t -= dt
@@ -377,7 +393,7 @@ func _tick_pan(dt: float) -> void:
 	_clamp_cam()
 	if absf(cam.position.x - (before + _pan_vel * dt)) > 0.5:
 		_pan_vel = 0.0        # mentok di ujung kereta
-	_pan_vel *= exp(-3.2 * dt)
+	_pan_vel *= exp((-7.0 if comfort() else -3.2) * dt)
 	_pan_idle = 0.0
 
 

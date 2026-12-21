@@ -225,7 +225,7 @@ func _art_car(i: int, ak: String) -> void:
 			# batang sambungan antar gerbong
 			if i > 0:
 				_rr(Rect2(car_x(i) - D.GAP - 10, D.RAIL_Y - 64, D.GAP + 20, 14), Color("4a4d54"), 5, D.C_LINE, 3)
-			var rot: float = -g.travel / (float(a.r) * s)    # kereta melaju ke kiri → roda berputar berlawanan jarum jam
+			var rot: float = -g.vtravel / (float(a.r) * s)    # kereta melaju ke kiri → roda berputar berlawanan jarum jam
 			for wh in a.wheels:
 				_art_wheel(art_pt(i, ak, wh[0], wh[1]), float(a.r) * s, rot)
 			if i > 0:
@@ -763,7 +763,7 @@ func _under(x0: float, W: float) -> void:
 
 
 func _wheels(x0: float, W: float) -> void:
-	var rot: float = g.travel * 0.012
+	var rot: float = g.vtravel * 0.012
 	var wy := D.CAR_BOT + 64
 	for b in 2:
 		var bx := x0 + (170.0 if b == 0 else W - 170.0)

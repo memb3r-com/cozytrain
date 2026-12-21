@@ -768,6 +768,15 @@ func _sheet_settings(title: Label, info: Label, list: VBoxContainer) -> void:
 		g.save()
 		toast("Tersimpan")))
 	list.add_child(hb2)
+	var on: bool = g.comfort()
+	list.add_child(btn("Mode Nyaman: " + ("AKTIF" if on else "MATI"), D.C_GREEN if on else D.C_CREAM2, func():
+		g.set_comfort(not g.comfort())
+		toast("Mode Nyaman aktif" if g.comfort() else "Mode Nyaman mati: efek gerak penuh")
+		_reopen()))
+	var cl := lbl("Mode Nyaman mengurangi gerakan yang bisa bikin pusing: tanpa getaran kereta, rel & pemandangan bergeser pelan, tanpa zoom otomatis, kamera tidak bergerak sendiri.", 24, Color("7a6050"), true)
+	cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cl.custom_minimum_size.x = 400
+	list.add_child(cl)
 	list.add_child(lbl("Kontrol PC: seret untuk geser · roda mouse untuk zoom · A/D atau panah · 1/2/3 kecepatan · Spasi jeda", 24, Color("7a6050"), true))
 	list.add_child(lbl("HP: geser dengan satu jari · cubit untuk zoom · tahan & seret penumpang ke gerbong", 24, Color("7a6050"), true))
 	list.add_child(btn("Mulai ulang dari awal", D.C_PINK, func():

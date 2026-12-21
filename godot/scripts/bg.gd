@@ -62,7 +62,7 @@ func _draw() -> void:
 	var top := bottom - 492.0 * s
 	var camx: float = g.cam.position.x
 	var src_w := sz.x / s
-	var src_l := fposmod((camx * 0.6 - float(g.travel) * 0.25) / SC - src_w / 2.0, PERIOD)
+	var src_l := fposmod((camx * 0.6 - float(g.vtravel) * 0.25) / SC - src_w / 2.0, PERIOD)
 	if top > 0:
 		# langit di atas gambar: tarik baris paling atas gambar supaya menyambung mulus
 		draw_texture_rect_region(LAND, Rect2(0, 0, sz.x, top + 1), Rect2(src_l, 0, src_w, 1), tint)
@@ -73,7 +73,7 @@ func _draw() -> void:
 	# bintang
 	if nt > 0.3:
 		for k in 60:
-			var sx := fposmod(k * 173.7 + g.travel * 0.002, sz.x)
+			var sx := fposmod(k * 173.7 + g.vtravel * 0.002, sz.x)
 			var sy := fposmod(k * 91.3, maxf(horizon, 50))
 			draw_circle(Vector2(sx, sy), 1.5 + (k % 3), Color(1, 1, 0.9, (nt - 0.3) * (0.5 + 0.5 * sin(Time.get_ticks_msec() / 500.0 + k))))
 	# bulan di malam hari (siang hari matahari sudah ada di gambar)
