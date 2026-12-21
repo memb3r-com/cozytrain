@@ -22,11 +22,11 @@ const C_GOLD := Color("e7a93b")
 const CAR_TOP := 315.0        # atap gerbong
 const CAR_BOT := 780.0        # bawah badan gerbong
 const WALL_BOT := 672.0       # garis temu dinding & lantai (tampak 3/4)
-const FLOOR_Y := 735.0        # garis kaki NPC yang berjalan di lorong
+const FLOOR_Y := 722.0        # garis kaki NPC yang berjalan di lorong
 const SEAT_Y := 640.0         # dudukan bangku (pinggul penumpang)
-const RAIL_Y := 884.0
+const RAIL_Y := 872.0
 const PLATFORM_Y := 990.0     # garis kaki penumpang di peron
-const LOCO_W := 600.0
+const LOCO_W := 570.0
 const CAR_W := 1440.0         # gerbong penumpang / makan / restorasi
 const CARGO_W := 1040.0       # gerbong kargo lebih pendek
 const GAP := 30.0
@@ -46,9 +46,9 @@ const ROUTES := [
 # ---------------------------------------------------------------- tipe layanan penumpang (tangga upgrade)
 ## seats: jumlah kursi, fare: tarif per ruas, comfort: bonus mood, mess: peluang buang sampah
 const TIERS := {
-	"eko": {"name": "Ekonomi", "seats": 10, "fare": 8000, "comfort": 0, "mess": 1.0, "up": 0, "lv": 1, "col": "c98f5e", "seat": "9b8573"},
-	"ekoprem": {"name": "Ekonomi Premium", "seats": 10, "fare": 12000, "comfort": 5, "mess": 0.85, "up": 150000, "lv": 2, "col": "c98f5e", "seat": "7f8f7a"},
-	"bisnis": {"name": "Bisnis", "seats": 8, "fare": 22000, "comfort": 10, "mess": 0.7, "up": 450000, "lv": 4, "col": "b9835a", "seat": "c96a5a"},
+	"eko": {"name": "Ekonomi", "seats": 12, "fare": 8000, "comfort": 0, "mess": 1.0, "up": 0, "lv": 1, "col": "c98f5e", "seat": "9b8573"},
+	"ekoprem": {"name": "Ekonomi Premium", "seats": 12, "fare": 12000, "comfort": 5, "mess": 0.85, "up": 150000, "lv": 2, "col": "c98f5e", "seat": "7f8f7a"},
+	"bisnis": {"name": "Bisnis", "seats": 10, "fare": 22000, "comfort": 10, "mess": 0.7, "up": 450000, "lv": 4, "col": "b9835a", "seat": "c96a5a"},
 	"eksekutif": {"name": "Eksekutif", "seats": 8, "fare": 38000, "comfort": 16, "mess": 0.55, "up": 1100000, "lv": 7, "col": "a87550", "seat": "8a5a9e"},
 	"luxury": {"name": "Luxury", "seats": 6, "fare": 80000, "comfort": 25, "mess": 0.4, "up": 2800000, "lv": 11, "col": "8f5d3f", "seat": "c9a14a"},
 }

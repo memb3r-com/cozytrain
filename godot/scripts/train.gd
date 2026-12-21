@@ -7,7 +7,73 @@ extends Node2D
 ## penumpang duduk), "front" (bingkai badan, kolong, roda, sorotan saat menyeret penumpang).
 
 static var ws: Array = []                 # = game.S.wagons (diisi game.gd)
-const MASINIS := Vector2(300, 640)        # pinggul masinis di kabin
+const MASINIS := Vector2(300, 640)        # pinggul masinis di kabin (gambar kode)
+
+# ---------------------------------------------------------------- gerbong ilustrasi (assets/wagons)
+static var WART := {}
+static var _wtex := {}
+## Tata letak tiap ilustrasi dalam piksel gambar sumber:
+## tables = x meja (penumpang duduk di kiri & kanannya), off = jarak kursi dari meja,
+## sit = y kaki penumpang duduk, bunks = [x, y kasur bawah, y kasur atas], post = tempat jaga kru.
+const WLAYOUT := {
+	"eko": {"tables": [200, 406, 612, 819, 1025, 1231], "off": 68, "sit": 498},
+	"bisnis": {"tables": [220, 467, 715, 962, 1210], "off": 84, "sit": 498},
+	"eksekutif": {"tables": [250, 560, 868, 1180], "off": 104, "sit": 498},
+	"luxury": {"tables": [305, 715, 1127], "off": 136, "sit": 500},
+	"makan": {"tables": [600, 892, 1187], "off": 102, "sit": 498, "post": 262},
+	"restorasi": {"post_koki": 520, "post": 1040},
+	"sleeper": {"bunks": [[300, 457, 318], [712, 457, 318], [1122, 457, 318]]},
+	"lokomotif": {"masinis": [500, 774]},
+}
+
+
+static func _load_wart() -> void:
+	if not WART.is_empty():
+		return
+	var f := FileAccess.open("res://assets/wagons/wagons.json", FileAccess.READ)
+	WART = JSON.parse_string(f.get_as_text()) if f else {}
+	if WART == null or WART.is_empty(): WART = {"_": {}}
+
+
+## Kunci ilustrasi untuk gerbong ke-i ("" = digambar dengan kode)
+static func art_key(i: int) -> String:
+	_load_wart()
+	var k := ""
+	if i == 0:
+		k = "lokomotif"
+	elif i - 1 < ws.size():
+		var w: Dictionary = ws[i - 1]
+		match w.type:
+			"penumpang":
+				var t: String = w.get("tier", "eko")
+				k = "eko" if t == "ekoprem" else t
+			"sleeper", "makan", "restorasi": k = w.type
+	return k if WART.has(k) else ""
+
+
+static func art_scale(i: int, k: String) -> float:
+	var a: Dictionary = WART[k]
+	return car_w(i) / float(a.bx1 - a.bx0)
+
+
+## Titik gambar sumber → koordinat dunia
+static func art_pt(i: int, k: String, ax: float, ay: float) -> Vector2:
+	var a: Dictionary = WART[k]
+	var s := art_scale(i, k)
+	return Vector2(car_x(i) + (ax - float(a.bx0)) * s, D.CAR_TOP + (ay - float(a.top)) * s)
+
+
+static func art_tex(k: String) -> Texture2D:
+	if not _wtex.has(k):
+		_wtex[k] = load("res://assets/wagons/%s.png" % k)
+	return _wtex[k]
+
+
+static func masinis_pos() -> Vector2:
+	if art_key(0) != "":
+		var m: Array = WLAYOUT.lokomotif.masinis
+		return art_pt(0, "lokomotif", m[0], m[1])
+	return Vector2(MASINIS.x + 10, D.FLOOR_Y + 14)
 
 var g                      # game.gd
 var layer := "back"
@@ -52,6 +118,24 @@ static func seats(i: int, w: Dictionary) -> Array:
 	var out := []
 	var x0 := car_x(i)
 	var k := kind_of(w)
+	var ak := art_key(i)
+	if ak != "" and WLAYOUT.has(ak):
+		var L: Dictionary = WLAYOUT[ak]
+		if L.has("bunks"):
+			for bk in L.bunks:
+				var lo := art_pt(i, ak, bk[0], bk[1])
+				var up := art_pt(i, ak, bk[0], bk[2])
+				out.append({"pos": lo, "fx": lo.x, "lie": true, "dir": 1, "pref": true})
+				out.append({"pos": up, "fx": up.x, "lie": true, "dir": 1, "pref": false})
+			return out
+		if L.has("tables"):
+			var n := 0
+			for tx in L.tables:
+				for sd in [-1, 1]:
+					var p := art_pt(i, ak, float(tx) + sd * float(L.off), float(L.sit))
+					out.append({"pos": p, "fx": p.x - sd * 30, "lie": false, "dir": -sd, "pref": true, "art": true})
+					n += 1
+			return out
 	var inner := car_w(i) - 2 * D.DOOR
 	if w.type == "sleeper":
 		var bw := inner / 3.0
@@ -80,6 +164,9 @@ static func seats(i: int, w: Dictionary) -> Array:
 
 static func post_x(i: int, kind: String) -> float:
 	var x0 := car_x(i)
+	var ak := art_key(i)
+	if ak != "" and WLAYOUT.has(ak) and WLAYOUT[ak].has("post"):
+		return art_pt(i, ak, WLAYOUT[ak].post, 0).x
 	if kind == "makan":
 		return x0 + D.DOOR + 200
 	if kind == "restorasi":
@@ -104,6 +191,10 @@ func _draw() -> void:
 		var x0 := car_x(i)
 		if x0 > cam_r or x0 + car_w(i) < cam_l:
 			continue
+		var ak := art_key(i)
+		if ak != "":
+			_art_car(i, ak)
+			continue
 		if i == 0:
 			match layer:
 				"back": _loco_back()
@@ -114,6 +205,60 @@ func _draw() -> void:
 			"back": _car_back(i, w)
 			"mid": _car_mid(i, w)
 			"front": _car_front(i, w)
+
+
+func _art_car(i: int, ak: String) -> void:
+	var a: Dictionary = WART[ak]
+	var s := art_scale(i, ak)
+	match layer:
+		"back":
+			# karet sambungan di belakang badan gerbong
+			if i > 0:
+				_rr(Rect2(car_x(i) - D.GAP - 6, 430, D.GAP + 12, 300), Color("3f4248"), 6)
+			var o := art_pt(i, ak, a.ox, a.oy)
+			draw_texture_rect(art_tex(ak), Rect2(o, Vector2(a.w, a.h) * s), false)
+			for d in g.damage_of(i):
+				_damage_mark(d.x, i)
+		"front":
+			# batang sambungan antar gerbong
+			if i > 0:
+				_rr(Rect2(car_x(i) - D.GAP - 10, D.RAIL_Y - 64, D.GAP + 20, 14), Color("4a4d54"), 5, D.C_LINE, 3)
+			var rot: float = -g.travel / (float(a.r) * s)    # kereta melaju ke kiri → roda berputar berlawanan jarum jam
+			for wh in a.wheels:
+				_art_wheel(art_pt(i, ak, wh[0], wh[1]), float(a.r) * s, rot)
+			if i > 0:
+				var w: Dictionary = ws[i - 1]
+				if w.get("tier", "") == "ekoprem":
+					var lp := art_pt(i, ak, 54, 583)
+					_rr(Rect2(lp, Vector2(250, 30)), Color("6e4630"), 8)
+					draw_string(g.font_b, lp + Vector2(12, 24), "Gerbong Ekonomi Premium", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("f6ead6"))
+				var W := car_w(i)
+				var x0 := car_x(i)
+				if hl.has(i):
+					var ok: bool = hl[i]
+					_rr(Rect2(x0 + 14, D.CAR_TOP + 14, W - 28, D.CAR_BOT - D.CAR_TOP - 28), Color(0.45, 0.85, 0.4, 0.25) if ok else Color(0.95, 0.35, 0.3, 0.25), 50, Color("5fa36a") if ok else D.C_RED, 8)
+				if focus == i:
+					_rr(Rect2(x0 + 6, D.CAR_TOP + 6, W - 12, D.CAR_BOT - D.CAR_TOP - 12), Color(0, 0, 0, 0), 60, D.C_YELLOW, 8)
+
+
+## Roda bergaya ilustrasi (pelek gelap, jari-jari, as roda) yang berputar sesuai jarak tempuh.
+func _art_wheel(c: Vector2, r: float, rot: float) -> void:
+	var ln := Color("3a3634")
+	draw_circle(c, r, Color("55524f"))
+	draw_arc(c, r, 0, TAU, 40, ln, 3.0, true)
+	draw_arc(c, r * 0.86, 0, TAU, 40, Color("8d8983"), r * 0.12, true)
+	draw_circle(c, r * 0.76, Color("6c6864"))
+	draw_arc(c, r * 0.76, 0, TAU, 36, ln, 2.0, true)
+	for k in 6:
+		var ang := rot + k * TAU / 6.0
+		var d := Vector2.from_angle(ang)
+		draw_line(c + d * r * 0.26, c + d * r * 0.72, Color("9d9891"), r * 0.13)
+		draw_line(c + d * r * 0.26, c + d * r * 0.72, Color(0.23, 0.21, 0.2, 0.5), 1.2)
+	draw_circle(c, r * 0.3, Color("a8a39c"))
+	draw_arc(c, r * 0.3, 0, TAU, 24, ln, 2.0, true)
+	draw_circle(c, r * 0.12, Color("6c6864"))
+	# kilau statis di pelek atas
+	draw_arc(c, r * 0.9, -2.4, -1.2, 12, Color(1, 1, 1, 0.25), 2.0, true)
 
 
 func _rr(r: Rect2, c: Color, rad := 18.0, outline := Color(0, 0, 0, 0), ow := 4.0) -> void:
@@ -441,9 +586,6 @@ func _booths(i: int, w: Dictionary) -> void:
 		for side in [[a, -1, n], [b, 1, n + 1]]:
 			var p: Vector2 = side[0]
 			var sd: int = side[1]
-			var who = g.seat_occ.get("%d:%d" % [i, side[2]])
-			if who != null and is_instance_valid(who) and who.art != "" and who.d.get("state", "") == "seated":
-				continue     # kursi digambar oleh sprite penumpang ilustrasi
 			_train_seat(p, sd, c, single)
 		# meja
 		var mx := (a.x + b.x) / 2.0

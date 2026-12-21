@@ -101,7 +101,10 @@ func _refresh() -> void:
 		var ap := _art_pose()
 		var a: Dictionary = ART[art][ap]
 		var sc := _art_scale() * (1.3 if ap == "tidur" else 1.0)
-		spr.texture = art_tex(art, ap)
+		var tex_name := ap
+		if ap == "duduk" and art.begins_with("penumpang_"):
+			tex_name = "duduk_tanpa_kursi"     # kursi sudah ada di gambar gerbong / digambar kode
+		spr.texture = art_tex(art, tex_name)
 		spr.scale = Vector2(sc * facing, sc)
 		spr.position = Vector2(-float(a.ax) * sc * facing, -float(a.ay) * sc)
 		return

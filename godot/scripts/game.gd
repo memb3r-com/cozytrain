@@ -665,7 +665,7 @@ func _sit(p: Npc) -> void:
 		p.set_pose("lie")
 	else:
 		# sprite ilustrasi duduk sudah berikut kursinya → kaki kursi di lantai booth
-		p.position = s.pos if p.art == "" else Vector2(s.pos.x - s.dir * 6, D.WALL_BOT + 26)
+		p.position = s.pos if p.art == "" else (s.pos if s.get("art", false) else Vector2(s.pos.x - s.dir * 6, D.WALL_BOT + 26))
 		p.facing = s.dir
 		p.set_pose("sit")
 	p.z_index = 1
@@ -986,7 +986,7 @@ func _spawn_crew(c: Dictionary) -> Npc:
 	n.d = {"role": c.role, "idle": randf_range(0, 3), "rec": c}
 	n.z_index = 3
 	if c.role == "masinis":
-		n.position = Vector2(Train.MASINIS.x, Train.MASINIS.y) if n.art == "" else Vector2(Train.MASINIS.x + 10, D.FLOOR_Y + 14)
+		n.position = Vector2(Train.MASINIS.x, Train.MASINIS.y) if n.art == "" else Train.masinis_pos()
 		n.facing = -1
 		n.set_pose("sit")
 		n.z_index = 1
@@ -1571,7 +1571,7 @@ func _rebuild_lights() -> void:
 			l.texture = tex
 			l.texture_scale = 3.2
 			l.energy = 0
-			l.position = Vector2(Train.car_x(i) + Train.car_w(i) * (k + 1) / float(n + 1), 420)
+			l.position = Vector2(Train.car_x(i) + Train.car_w(i) * (k + 1) / float(n + 1), 400)
 			if i == 0: l.position = Vector2(300, 480)
 			root.add_child(l)
 			lights.append(l)
@@ -1815,6 +1815,10 @@ func _demo() -> void:
 			_sit(p)
 			if randf() < 0.4:
 				_new_req(p, w)
+	if _args.has("dbgart"):
+		var cc := {}
+		for p in passengers: cc["%d %s" % [p.d.wi, p.art]] = cc.get("%d %s" % [p.d.wi, p.art], 0) + 1
+		print("ART ", cc)
 	for i in 4:
 		spawn_trash(Train.car_x(1) + 200 + i * 700, 1 + i % 3, i == 2)
 	_spawn_kacau("pengamen")
