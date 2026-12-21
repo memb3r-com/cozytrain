@@ -25,6 +25,10 @@ var sheet_arg := 0
 var sheet_tab := "kru"
 var _banner_t := 0.0
 var _portraits := {}
+var joy_ctl: Control
+var act_btn: Button
+var _act_t := 0.0
+const JoyDraw := preload("res://scripts/joystick.gd")
 
 
 ## Di iPhone landscape layar dipakai penuh (viewport-fit=cover), jadi HUD digeser menjauhi notch.
@@ -81,6 +85,7 @@ func build() -> void:
 	get_viewport().size_changed.connect(_apply_safe_area)
 	_build_top()
 	_build_nav()
+	_build_controls()
 	toast_box = VBoxContainer.new()
 	toast_box.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	toast_box.position = Vector2(-500, -260)
@@ -321,6 +326,44 @@ func _build_nav() -> void:
 		nav_badge[id] = badge
 
 
+# ---------------------------------------------------------------- kontrol karakter utama
+func _build_controls() -> void:
+	joy_ctl = Control.new()
+	joy_ctl.set_script(JoyDraw)
+	joy_ctl.g = g
+	joy_ctl.anchor_top = 1
+	joy_ctl.anchor_bottom = 1
+	joy_ctl.offset_left = 30
+	joy_ctl.offset_top = -420
+	joy_ctl.offset_right = 270
+	joy_ctl.offset_bottom = -180
+	root.add_child(joy_ctl)
+	act_btn = btn("Aksi", D.C_GREEN, func(): g.player_action(), false, 30)
+	act_btn.anchor_left = 1
+	act_btn.anchor_right = 1
+	act_btn.anchor_top = 1
+	act_btn.anchor_bottom = 1
+	act_btn.offset_left = -290
+	act_btn.offset_right = -40
+	act_btn.offset_top = -360
+	act_btn.offset_bottom = -200
+	act_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for st in ["normal", "focus", "hover", "pressed", "disabled"]:
+		var sbx: StyleBoxFlat = act_btn.get_theme_stylebox(st).duplicate()
+		sbx.set_corner_radius_all(80)
+		act_btn.add_theme_stylebox_override(st, sbx)
+	root.add_child(act_btn)
+	refresh_action()
+
+
+func refresh_action() -> void:
+	if act_btn == null or g == null or g.player == null:
+		return
+	var h: String = g.action_hint()
+	act_btn.text = h if h != "" else D.CREW[g.prole()].name
+	act_btn.disabled = h == "" or h == "Bekerja..."
+
+
 func _nav(id: String) -> void:
 	match id:
 		"serve":
@@ -351,6 +394,10 @@ func _nav_style() -> void:
 func _process(dt: float) -> void:
 	if g == null or root == null:
 		return
+	_act_t -= dt
+	if _act_t <= 0:
+		_act_t = 0.2
+		refresh_action()
 	var S: Dictionary = g.S
 	lb_rating.text = ("%.1f" % float(S.rating))
 	lb_lv.text = "Lv. %d" % int(S.lv)
@@ -478,6 +525,7 @@ func open_sheet(kind: String, arg := 0) -> void:
 		"wagons": _sheet_wagons(title, info, list)
 		"wagon": _sheet_wagon(title, info, list, arg)
 		"settings": _sheet_settings(title, info, list)
+		"role": _sheet_role(title, info, list)
 	g.tf.focus = arg + 1 if kind == "wagon" else -1
 
 
@@ -768,6 +816,7 @@ func _sheet_settings(title: Label, info: Label, list: VBoxContainer) -> void:
 		g.save()
 		toast("Tersimpan")))
 	list.add_child(hb2)
+	list.add_child(btn("Peranmu: %s — ganti peran" % D.CREW[g.prole()].name, D.C_ORANGE, func(): open_sheet("role")))
 	var on: bool = g.comfort()
 	list.add_child(btn("Mode Nyaman: " + ("AKTIF" if on else "MATI"), D.C_GREEN if on else D.C_CREAM2, func():
 		g.set_comfort(not g.comfort())
@@ -781,6 +830,30 @@ func _sheet_settings(title: Label, info: Label, list: VBoxContainer) -> void:
 	list.add_child(lbl("HP: geser dengan satu jari · cubit untuk zoom · tahan & seret penumpang ke gerbong", 24, Color("7a6050"), true))
 	list.add_child(btn("Mulai ulang dari awal", D.C_PINK, func():
 		popup("Hapus progress?", "Semua gerbong, kru & uang akan hilang.", "Ya, mulai ulang", func(): g.reset_game())))
+
+
+func _sheet_role(title: Label, info: Label, list: VBoxContainer) -> void:
+	title.text = "Pilih Peranmu"
+	info.text = ""
+	list.add_child(lbl("Jalankan karakter utama dengan joystick kiri (PC: A/D), tekan tombol aksi (PC: E) untuk mengerjakan tugas di dekatmu. Kamu hanya bisa mengerjakan job desk peranmu; tugas lain dikerjakan kru yang kamu rekrut.", 24, Color("7a6050"), true))
+	list.get_child(list.get_child_count() - 1).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for r in g.PLAY_ROLES:
+		var cd: Dictionary = D.CREW[r]
+		var cur: bool = g.prole() == r
+		var jobs := []
+		for it in D.ITEMS:
+			if r in D.ITEMS[it].roles: jobs.append(D.ITEMS[it].name.to_lower())
+		if "clean" in cd.cat: jobs.append("menyapu sampah & muntahan")
+		if "repair" in cd.cat: jobs.append("memperbaiki kerusakan")
+		if "kacau" in cd.cat: jobs.append("menangani semua pengacau")
+		elif "kacau_tiket" in cd.cat: jobs.append("menangkap penumpang gelap & pemalsu tiket")
+		elif "kacau_bagasi" in cd.cat: jobs.append("menangkap pencuri bagasi & penyelundup")
+		if g.STATION_CREW.has(r): jobs = ["membuat " + ", ".join(g.STATION_CREW[r].map(func(i): return D.ITEMS[i].name.to_lower())) + " di gerbong makan/restorasi"]
+		var desc: String = cd.desc + "\nJob desk: " + ", ".join(jobs)
+		var right := [btn("Dipakai" if cur else "Pilih", D.C_YELLOW if cur else D.C_GREEN, func():
+			g.set_player_role(r)
+			close_sheet(), cur)]
+		_row(list, _portrait("pemain" if r == "pramugari" else r), cd.name, desc, right)
 
 
 # ---------------------------------------------------------------- popup

@@ -126,6 +126,14 @@ func _ready() -> void:
 	ui._nav_style()
 	if _args.has("sheet"):
 		ui.open_sheet(str(_args.sheet), int(_args.get("arg", "0")))
+	if not S.has("prole") and not _args.has("nointro"):
+		ui.open_sheet("role")
+	if _args.has("joytest"):
+		var x0 := player.position.x
+		joy = 1.0
+		await get_tree().create_timer(2.0).timeout
+		joy = 0.0
+		print("JOY moved ", player.position.x - x0, " cam ", cam.position.x, " hint ", action_hint(), " role ", prole())
 	if _args.has("popup"):
 		ui.popup("Naik Level!", "Naik ke Level 2! +5 Diamond\nTerbuka: Gerbong Bagasi, Gerbong Barang, Kondektur, Barista Kereta, Petugas Keamanan, Petugas Tiket, Upgrade Ekonomi Premium")
 	if _args.has("shot"):
@@ -315,6 +323,7 @@ func _process(dt: float) -> void:
 		lt.energy = night * 0.65
 	_tick_zoom(dt)
 	_tick_hold(dt)
+	_tick_joy(dt)
 	cam.position.y = lerpf(cam.position.y, _cam_y(), clampf(dt * 2.0, 0, 1))
 	root.position.y = 0.0 if comfort() else sin(Time.get_ticks_msec() / 90.0) * 1.6 * clampf(vel() / 900.0, 0, 1)
 	if S.phase == "run":
@@ -1115,10 +1124,12 @@ func _spawn_crew(c: Dictionary) -> Npc:
 func _spawn_player() -> void:
 	player = Npc.new()
 	root.add_child(player)
-	var L: Dictionary = S.player
-	L.role = "pemain"
+	var r := prole()
+	var L: Dictionary = S.player.duplicate() if r == "pramugari" else Spr.random_look(r)
+	L.role = "pemain" if r == "pramugari" else r
+	L.art = ""
 	player.setup(self, "player", L, "Kamu")
-	player.d = {"idle": 0.0}
+	player.d = {"idle": 0.0, "role": r}
 	player.position = Vector2(Train.car_x(1) + Train.car_w(1) * 0.5, D.FLOOR_Y)
 	player.z_index = 4
 	player.speed_mul = 1.25
@@ -1217,14 +1228,137 @@ func _idle_x(n: Npc) -> float:
 
 func _cats(n: Npc) -> Array:
 	if n.kind == "player":
-		return ["all"]
+		return D.CREW[prole()].cat
 	return D.CREW[n.d.role].cat
 
 
+# ================================================================ karakter utama: peran & kontrol analog
+## Peran yang bisa dimainkan (job desk sama dengan kru AI peran itu).
+const PLAY_ROLES := ["pramugari", "pramugara", "kondektur", "restorasi", "barista", "koki", "kebersihan", "keamanan", "teknisi", "bagasi", "medis", "tiket"]
+var joy := 0.0                 # -1..1 dari joystick / A-D
+var cam_follow := true         # kamera menempel ke karakter utama
+var _manual_t := 0.0           # sesaat setelah digerakkan manual: pemain tidak mengambil tugas otomatis
+var _key_joy := 0.0
+
+
+func prole() -> String:
+	var r: String = S.get("prole", "pramugari") if not S.is_empty() else "pramugari"
+	return r if D.CREW.has(r) else "pramugari"
+
+
+func set_player_role(r: String) -> void:
+	S.prole = r
+	if player and is_instance_valid(player):
+		_release(player)
+		player_q.clear()
+		var pos := player.position
+		player.queue_free()
+		_spawn_player()
+		player.position = pos
+	banner("Kamu sekarang %s. %s" % [D.CREW[r].name, D.CREW[r].desc])
+	if ui: ui.refresh_action()
+	save()
+
+
+## Tugas yang boleh dikerjakan karakter utama sesuai job desk perannya.
+func player_can(j: Dictionary) -> bool:
+	var r := prole()
+	var cats := _cats(player)
+	match j.t:
+		"req":
+			if STATION_CREW.has(r):
+				return false
+			return _can_item(player, j.o.d.req, j.o.d.get("prep", ""))
+		"prep":
+			return STATION_CREW.has(r) and j.o.d.req in STATION_CREW[r]
+		"trash": return "clean" in cats
+		"repair": return "repair" in cats
+		"kacau":
+			for c in D.KACAU[j.o.d.id].by:
+				if c in cats: return true
+			return false
+	return false
+
+
+func _who_can(j: Dictionary) -> String:
+	var names := []
+	for r in PLAY_ROLES:
+		var ok := false
+		match j.t:
+			"req": ok = r in D.ITEMS[j.o.d.req].roles or (j.o.d.get("prep", "") == "ready" and r in ["pramugari", "pramugara", "restorasi"])
+			"trash": ok = "clean" in D.CREW[r].cat
+			"repair": ok = "repair" in D.CREW[r].cat
+			"kacau":
+				for c in D.KACAU[j.o.d.id].by:
+					if c in D.CREW[r].cat: ok = true
+		if ok: names.append(D.CREW[r].name)
+	return ", ".join(names.slice(0, 3))
+
+
+## Tombol aksi: kerjakan tugas job desk terdekat dalam jangkauan.
+func player_action() -> void:
+	if player == null or player.busy:
+		return
+	var j := _find_job(player, true, 220.0)
+	if j.is_empty():
+		toast("Tidak ada tugas %s di dekatmu" % D.CREW[prole()].name)
+		return
+	_manual_t = 0.0
+	_start_job(player, j)
+
+
+func action_hint() -> String:
+	if player == null or not is_instance_valid(player):
+		return ""
+	if player.busy:
+		return "Bekerja..."
+	var j := _find_job(player, true, 220.0)
+	if j.is_empty():
+		return ""
+	match j.t:
+		"req": return D.ITEMS[j.o.d.req].name
+		"prep": return "Buat " + D.ITEMS[j.o.d.req].name.to_lower()
+		"trash": return "Bersihkan"
+		"repair": return "Perbaiki"
+		"kacau": return "Tangani"
+	return "Kerjakan"
+
+
+func _tick_joy(dt: float) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var j := clampf(joy + _key_joy, -1.0, 1.0)
+	if _manual_t > 0: _manual_t -= dt
+	if absf(j) > 0.15:
+		cam_follow = true
+		_manual_t = 4.0
+		if player.busy:
+			_release(player)
+			player.busy = false
+			player.work_dur = 0.0
+			player.on_done = Callable()
+		player_q.clear()
+		var lo := Train.car_x(1) + 30.0
+		var hi := Train.car_x(S.wagons.size()) + Train.car_w(S.wagons.size()) - 30.0
+		var tx := clampf(player.position.x + signf(j) * 80.0, lo, hi)
+		player.speed_mul = 1.5 * absf(j) / maxf(speed, 1.0)
+		if absf(tx - player.position.x) > 2:
+			player.go([Vector2(tx, D.FLOOR_Y)])
+		else:
+			player.path.clear()
+			player.set_pose("stand")
+	elif _manual_t > 0 and not player.busy and player.is_moving() and player.job.is_empty():
+		player.path.clear()
+		player.set_pose("stand")
+		player.speed_mul = 1.25
+	if cam_follow and not _press and _drag_p == null:
+		var px := player.global_position.x
+		cam.position.x = lerpf(cam.position.x, px, 1.0 - exp(-5.0 * dt))
+		_clamp_cam()
+
+
 func _can_item(n: Npc, item: String, prep := "") -> bool:
-	if n.kind == "player":
-		return true
-	var r: String = n.d.role
+	var r: String = prole() if n.kind == "player" else n.d.role
 	if STATION_CREW.has(r):
 		return false
 	if item in ["nasi", "sup"] and prep != "ready":
@@ -1234,21 +1368,24 @@ func _can_item(n: Npc, item: String, prep := "") -> bool:
 	return r in D.ITEMS[item].roles
 
 
-func _find_job(n: Npc) -> Dictionary:
+func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 	var cats := _cats(n)
 	var all := "all" in cats
-	var auto_s: bool = n.kind != "player" or S.auto_serve
-	var auto_c: bool = n.kind != "player" or S.auto_clean
+	var auto_s: bool = n.kind != "player" or S.auto_serve or manual
+	var auto_c: bool = n.kind != "player" or S.auto_clean or manual
 	var best := {}
 	var bd := 1e9
 	var x := n.position.x
+	var role: String = prole() if n.kind == "player" else n.d.role
 	# barista & koki: hanya membuat pesanan di stasiun kerjanya
-	if n.kind != "player" and STATION_CREW.has(n.d.role):
-		if station_wagon(n.d.role) < 0:
+	if STATION_CREW.has(role):
+		if station_wagon(role) < 0:
+			return {}
+		if manual and absf(station_x(role) - x) > reach:
 			return {}
 		var oldest: Npc = null
 		for p in passengers:
-			if p.d.req in STATION_CREW[n.d.role] and p.d.get("prep", "") == "need" and p.d.get("pby") == null and p.d.rby == null and p.d.state == "seated":
+			if p.d.req in STATION_CREW[role] and p.d.get("prep", "") == "need" and p.d.get("pby") == null and p.d.rby == null and p.d.state == "seated":
 				if oldest == null or float(p.d.rt) > float(oldest.d.rt):
 					oldest = p
 		return {} if oldest == null else {"t": "prep", "o": oldest}
@@ -1262,17 +1399,17 @@ func _find_job(n: Npc) -> Dictionary:
 				continue                 # tunggu dibuat barista / koki
 			if p.d.req != "" and p.d.rby == null and p.d.get("pby") == null and p.d.state == "seated" and _can_item(n, p.d.req, pr):
 				var dd := absf(p.position.x - x)
-				if dd < bd:
+				if dd < bd and dd <= reach:
 					bd = dd
 					best = {"t": "req", "o": p}
 	if auto_c and (all or "clean" in cats):
 		for t in trash:
 			if t.claim == null:
 				var dd2: float = absf(t.x - x) * (0.9 if n.kind != "player" else 1.3)
-				if dd2 < bd:
+				if dd2 < bd and absf(t.x - x) <= reach:
 					bd = dd2
 					best = {"t": "trash", "o": t}
-	if n.kind != "player":
+	if n.kind != "player" or manual:
 		for k in kacau:
 			if k.d.claim == null and not k.d.caught:
 				var ok := false
@@ -1280,14 +1417,14 @@ func _find_job(n: Npc) -> Dictionary:
 					if c in cats: ok = true
 				if ok:
 					var dd3 := absf(k.position.x - x) * 0.5
-					if dd3 < bd:
+					if dd3 < bd and absf(k.position.x - x) <= reach:
 						bd = dd3
 						best = {"t": "kacau", "o": k}
 		if "repair" in cats:
 			for dd in dmg:
 				if dd.claim == null:
 					var d4: float = absf(dd.x - x)
-					if d4 < bd:
+					if d4 < bd and d4 <= reach:
 						bd = d4
 						best = {"t": "repair", "o": dd}
 	return best
@@ -1369,6 +1506,8 @@ func _job_dur(j: Dictionary, n: Npc) -> float:
 
 
 func _start_job(n: Npc, j: Dictionary) -> void:
+	if n.kind == "player":
+		n.speed_mul = 1.25
 	n.job = j
 	n.busy = true
 	_claim(j, n)
@@ -1460,7 +1599,7 @@ func _tick_workers() -> void:
 				n.d.idle = randf_range(4, 9)
 				n.go([Vector2(_idle_x(n), D.FLOOR_Y)])
 	# pemain
-	if player and not player.busy:
+	if player and not player.busy and _manual_t <= 0 and absf(joy + _key_joy) < 0.15:
 		while not player_q.is_empty():
 			var j2: Dictionary = player_q.pop_front()
 			if _job_valid(j2) and not _claimed_by_other(j2, player):
@@ -1484,6 +1623,11 @@ func _claimed_by_other(j: Dictionary, n: Npc) -> bool:
 
 
 func player_do(j: Dictionary) -> void:
+	if not player_can(j):
+		var who := _who_can(j)
+		toast("Bukan tugas %s%s" % [D.CREW[prole()].name, (" — itu tugas " + who) if who != "" else ""])
+		return
+	cam_follow = true
 	if j.t == "req" and j.o.d.get("pby") != null and is_instance_valid(j.o.d.pby):
 		toast("Sedang dibuat %s di %s" % [D.CREW[j.o.d.pby.d.role].name, D.wagon_name(S.wagons[station_wagon(j.o.d.pby.d.role) - 1])])
 		return
@@ -1786,6 +1930,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_drag_move()
 		elif _moved:
 			var dx := -mm.relative.x / cam.zoom.x
+			cam_follow = false
 			cam.position.x += dx
 			_clamp_cam()
 			var now := Time.get_ticks_msec()
@@ -1794,14 +1939,16 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_pan_vel = lerpf(_pan_vel, inst, 0.45) if now - _pan_t < 120 else inst
 			_pan_t = now
 			_pan_idle = 0.0
+	if ev is InputEventKey and not ev.pressed and (ev as InputEventKey).keycode in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D]:
+		_key_joy = 0.0
 	if ev is InputEventKey and ev.pressed:
 		match (ev as InputEventKey).keycode:
 			KEY_LEFT, KEY_A:
-				cam.position.x -= 160 / cam.zoom.x
-				_clamp_cam()
+				_key_joy = -1.0
 			KEY_RIGHT, KEY_D:
-				cam.position.x += 160 / cam.zoom.x
-				_clamp_cam()
+				_key_joy = 1.0
+			KEY_E, KEY_ENTER, KEY_F:
+				player_action()
 			KEY_EQUAL, KEY_KP_ADD: _zoom_at(get_viewport_rect().size / 2, 1.15)
 			KEY_MINUS, KEY_KP_SUBTRACT: _zoom_at(get_viewport_rect().size / 2, 1 / 1.15)
 			KEY_1: set_speed(1.0)
