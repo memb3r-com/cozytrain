@@ -23,7 +23,7 @@ var art := ""              # peran yang punya sprite ilustrasi (assets/chars/<pe
 var _t := 0.0
 var _wave_t := 0.0
 var _idle_wave := randf_range(6, 14)
-var _idle_pose := "jalan2"
+var _idle_pose := "bekerja"
 
 const ART_H := 168.0       # tinggi berdiri sprite ilustrasi di dunia
 static var ART := {}
@@ -106,7 +106,7 @@ func _refresh() -> void:
 		var a: Dictionary = ART[art][ap]
 		var sc := _art_scale() * (1.3 if ap == "tidur" else 1.0)
 		var tex_name := ap
-		if ap == "duduk" and art.begins_with("penumpang_"):
+		if ap == "duduk" and (art.begins_with("penumpang_") or (art == "masinis" and Train.art_key(0) != "")):
 			tex_name = "duduk_tanpa_kursi"     # kursi sudah ada di gambar gerbong / digambar kode
 		spr.texture = art_tex(art, tex_name)
 		spr.scale = Vector2(sc * facing, sc)
@@ -241,9 +241,10 @@ func _animate(dt: float) -> void:
 		return
 	match pose:
 		"walk":
-			# langkah: cukup ganti jalan1 <-> jalan2 dengan sedikit naik-turun
-			pivot.position.y = -2.0 * sin(clampf(_anim / 0.26, 0, 1) * PI)
+			# jalan: hanya bergantian gambar jalan1 <-> jalan2, tanpa goyang/loncat
+			pivot.position = Vector2.ZERO
 			pivot.rotation = 0
+			pivot.scale = Vector2.ONE
 			pivot.scale = Vector2.ONE
 		"work":
 			pivot.position.y = -2.0 * absf(sin(_t * 5.0))
@@ -258,11 +259,11 @@ func _animate(dt: float) -> void:
 			pivot.rotation = 0
 			pivot.scale = Vector2(1, 1.0 + 0.012 * sin(_t * 2.4))
 	# kru yang menganggur sesekali melambai; penumpang di peron melambai / memanggil petugas
-	if (kind == "crew" or (kind == "pass" and d.get("state", "") == "plat")) and pose == "stand" and path.is_empty() and not busy and face != "angry":
+	if kind == "pass" and d.get("state", "") == "plat" and pose == "stand" and path.is_empty() and not busy and face != "angry":
 		_idle_wave -= dt
 		if _idle_wave <= 0 and _wave_t <= 0:
 			_wave_t = 1.4 if kind == "crew" else 1.8
-			_idle_pose = "jalan2" if (kind == "crew" or randf() < 0.5) else "bekerja"
+			_idle_pose = "bekerja"
 			_idle_wave = randf_range(8, 18) if kind == "crew" else randf_range(4, 10)
 			_refresh()
 	if _wave_t > 0:

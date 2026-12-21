@@ -23,7 +23,7 @@ const WLAYOUT := {
 	"makan": {"tables": [600, 892, 1187], "off": 102, "sit": 498, "post": 262},
 	"restorasi": {"post_koki": 520, "post": 1040},
 	"sleeper": {"bunks": [[300, 457, 318], [712, 457, 318], [1122, 457, 318]]},
-	"lokomotif": {"masinis": [500, 774]},
+	"lokomotif": {"masinis": [500, 774], "seat": [492, 506]},
 }
 
 
@@ -71,8 +71,10 @@ static func art_tex(k: String) -> Texture2D:
 
 static func masinis_pos() -> Vector2:
 	if art_key(0) != "":
-		var m: Array = WLAYOUT.lokomotif.masinis
-		return art_pt(0, "lokomotif", m[0], m[1])
+		# masinis duduk di kursi kulit bawaan gambar lokomotif (sprite-nya tanpa kursi):
+		# titik jangkar sprite = pinggul di bantalan kursi + jarak pinggul→jangkar
+		var m: Array = WLAYOUT.lokomotif.seat
+		return art_pt(0, "lokomotif", m[0], m[1]) + Vector2(18, 146)
 	return Vector2(MASINIS.x + 10, D.FLOOR_Y + 14)
 
 var g                      # game.gd
