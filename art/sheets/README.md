@@ -7,5 +7,5 @@ Gambar acuan untuk desain ulang. Semuanya hasil render langsung dari game (karak
 - `pose/`: tiap pose terpisah, latar transparan, 480×780 (tidur 760×320). Kaki karakter ada di tepi bawah.
 - `gerbong/`: tiap gerbong terpisah, ukuran penuh
 
-Ukuran di game: karakter berdiri ±165 px, gerbong 1040×490 px (lokomotif 760 px), dalam dunia 1920×1080.
+Ukuran di game: karakter berdiri ±160 px, gerbong penumpang 1440×465 px, gerbong kargo 1040 px, lokomotif 600 px, dalam dunia 1920×1080. Gaya acuan: ilustrasi interior kereta tampak 3/4 (bangku booth berhadapan + meja, lorong kayu).
 Membuat ulang sheet: `godot --path godot -- --fresh --sheets=/tmp/sheets` lalu `python3 tools/compose_sheets.py /tmp/sheets art/sheets`.

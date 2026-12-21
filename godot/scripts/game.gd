@@ -79,12 +79,14 @@ func _ready() -> void:
 		S.min = float(hm[0]) * 60 + (float(hm[1]) if hm.size() > 1 else 0.0)
 	if _args.has("speed"):
 		speed = float(_args.speed)
+	Train.ws = S.wagons
 	if _args.has("sheets"):
 		_bgl.visible = false
 		RenderingServer.set_default_clear_color(Color("fbf3e4"))
 		S.min = 12 * 60.0
 		_export_sheets.call_deferred(str(_args.sheets))
 		return
+	Train.ws = S.wagons
 	_rebuild_lights()
 	_spawn_crew_all()
 	_spawn_player()
@@ -126,7 +128,7 @@ func _build_scene() -> void:
 	cmod = CanvasModulate.new()
 	add_child(cmod)
 	cam = Camera2D.new()
-	cam.zoom = Vector2(0.8, 0.8)
+	cam.zoom = Vector2(0.9, 0.9)
 	add_child(cam)
 	var rail := Node2D.new()
 	rail.set_script(GroundDraw)
@@ -341,7 +343,7 @@ func _arrive() -> void:
 		if wd.kind == "cargo" and wd.get("income", 0) > 0:
 			var v: float = wd.income * (1.0 + 0.5 * (int(w.get("lvl", 1)) - 1))
 			inc += v
-			float_text(Vector2(Train.car_x(i + 1) + D.CAR_W / 2, 520), "+" + D.rp(v), D.C_GREEN)
+			float_text(Vector2(Train.car_x(i + 1) + Train.car_w(i + 1) / 2, 520), "+" + D.rp(v), D.C_GREEN)
 		if w.type == "pos" and randf() < 0.3:
 			add_xp(15)
 	if inc > 0:
@@ -590,7 +592,7 @@ func board(p: Npc, wi: int) -> void:
 	var near := 1e9
 	for k in ss.size():
 		if not seat_occ.has("%d:%d" % [wi, k]):
-			var dd := absf(ss[k].fx - p.position.x)
+			var dd := absf(ss[k].fx - p.position.x) + (0.0 if ss[k].get("pref", true) else 3000.0)
 			if dd < near:
 				near = dd
 				si = k
@@ -651,7 +653,7 @@ func _sit(p: Npc) -> void:
 		p.facing = 1
 		p.set_pose("lie")
 	else:
-		p.position = Vector2(s.pos.x, s.pos.y + 36)
+		p.position = s.pos
 		p.facing = s.dir
 		p.set_pose("sit")
 	p.z_index = 1
@@ -787,8 +789,8 @@ func spawn_trash(x: float, wi: int, vomit: bool) -> void:
 	var x1 := Train.car_x(wi) + Train.car_w(wi) - 40
 	x = clampf(x, x0, x1)
 	var s := Sprite2D.new()
-	s.texture = Spr.icon("trash", 56)
-	s.position = Vector2(x, D.FLOOR_Y - 12)
+	s.texture = Spr.icon("trash", 42)
+	s.position = Vector2(x, D.FLOOR_Y + 4)
 	s.z_index = 4
 	if vomit:
 		s.modulate = Color(0.75, 0.95, 0.45)
@@ -845,7 +847,7 @@ func _spawn_kacau(id: String) -> void:
 	root.add_child(k)
 	k.setup(self, "kacau", Spr.random_look("", id), D.KACAU[id].name)
 	k.d = {"id": id, "wi": wi, "fx_t": randf_range(2, 6), "claim": null, "caught": false, "wander": 0.0}
-	k.position = Vector2(Train.car_x(wi) + randf_range(120, D.CAR_W - 120), D.FLOOR_Y)
+	k.position = Vector2(Train.car_x(wi) + randf_range(120, Train.car_w(wi) - 120), D.FLOOR_Y)
 	k.z_index = 3
 	k.alert = true
 	k.speed_mul = 0.55
@@ -965,7 +967,7 @@ func _spawn_crew(c: Dictionary) -> Npc:
 	n.d = {"role": c.role, "idle": randf_range(0, 3), "rec": c}
 	n.z_index = 3
 	if c.role == "masinis":
-		n.position = Vector2(257, D.SEAT_Y + 36)
+		n.position = Vector2(Train.MASINIS.x, Train.MASINIS.y)
 		n.facing = -1
 		n.set_pose("sit")
 		n.z_index = 1
@@ -982,7 +984,7 @@ func _spawn_player() -> void:
 	L.role = "pemain"
 	player.setup(self, "player", L, "Kamu")
 	player.d = {"idle": 0.0}
-	player.position = Vector2(Train.car_x(1) + D.CAR_W * 0.5, D.FLOOR_Y)
+	player.position = Vector2(Train.car_x(1) + Train.car_w(1) * 0.5, D.FLOOR_Y)
 	player.z_index = 4
 	player.speed_mul = 1.25
 
@@ -1038,7 +1040,7 @@ func _idle_x(n: Npc) -> float:
 				return Train.post_x(i + 1, want) + randf_range(-40, 40)
 	var ws := range(1, S.wagons.size() + 1)
 	var wi: int = ws.pick_random()
-	return Train.car_x(wi) + randf_range(120, D.CAR_W - 120)
+	return Train.car_x(wi) + randf_range(120, Train.car_w(wi) - 120)
 
 
 func _cats(n: Npc) -> Array:
@@ -1315,7 +1317,7 @@ func buy_wagon(type: String, tier := "eko") -> void:
 	_rebuild_lights()
 	banner("%s dipasang di ujung kereta!" % D.wagon_name(w))
 	add_xp(20)
-	cam.position.x = Train.car_x(S.wagons.size()) + D.CAR_W / 2
+	cam.position.x = Train.car_x(S.wagons.size()) + Train.car_w(S.wagons.size()) / 2
 	_clamp_cam()
 	save()
 
@@ -1401,9 +1403,9 @@ func sell_wagon(idx: int) -> void:
 		return
 	var w: Dictionary = S.wagons[idx]
 	var refund := wagon_cost(w.type, w.get("tier", "eko")) * 0.4
+	var shift := Train.car_w(wi) + D.GAP
 	S.wagons.remove_at(idx)
 	S.money += refund
-	var shift := D.CAR_W + D.GAP
 	# geser semua yang ada di gerbong setelahnya
 	for t in trash.duplicate():
 		if t.wi == wi:
@@ -1463,8 +1465,8 @@ func _rebuild_lights() -> void:
 			l.texture = tex
 			l.texture_scale = 3.2
 			l.energy = 0
-			l.position = Vector2(Train.car_x(i) + Train.car_w(i) * (k + 1) / float(n + 1), 470)
-			if i == 0: l.position = Vector2(200, 560)
+			l.position = Vector2(Train.car_x(i) + Train.car_w(i) * (k + 1) / float(n + 1), 420)
+			if i == 0: l.position = Vector2(300, 480)
 			root.add_child(l)
 			lights.append(l)
 
@@ -1623,11 +1625,11 @@ func _tap(wp: Vector2) -> void:
 			player_do({"t": "kacau", "o": k})
 			return
 	for t in trash:
-		if Vector2(t.x, D.FLOOR_Y - 12).distance_to(lp) < 60:
+		if Vector2(t.x, D.FLOOR_Y + 4).distance_to(lp) < 50:
 			player_do({"t": "trash", "o": t})
 			return
 	for dd in dmg:
-		if absf(dd.x - lp.x) < 80 and lp.y > 420 and lp.y < 680:
+		if absf(dd.x - lp.x) < 80 and lp.y > 400 and lp.y < 640:
 			player_do({"t": "repair", "o": dd})
 			return
 	for p2 in passengers:
@@ -1655,7 +1657,7 @@ func _zoom_at(screen_p: Vector2, f: float) -> void:
 func _cam_y() -> float:
 	var z := cam.zoom.x
 	var near_plat := absf(plat_off) < 4000.0
-	return (640.0 + (1.0 - z) * 40.0) if near_plat else (600.0 - (1.0 - z) * 60.0)
+	return (660.0 + (1.0 - z) * 30.0) if near_plat else (640.0 - (1.0 - z) * 40.0)
 
 
 func _clamp_cam() -> void:
@@ -1682,7 +1684,7 @@ func _demo() -> void:
 		var w := {"type": t[0], "lvl": 1}
 		if t[0] == "penumpang": w.tier = t[1]
 		S.wagons.append(w)
-	S.wagons[0].tier = "luxury"
+	S.wagons[1].tier = "luxury"
 	for r in ["pramugari", "kebersihan", "keamanan", "barista", "kondektur", "teknisi"]:
 		var c := {"role": r, "name": "Demo", "look": Spr.random_look(r)}
 		S.crew.append(c)
@@ -1812,15 +1814,16 @@ func _export_sheets(out: String) -> void:
 	for t in D.WAGON_ORDER:
 		if D.WAGONS[t].kind == "cargo": list.append({"type": t, "lvl": 1})
 	S.wagons = list
+	Train.ws = S.wagons
 	S.phase = "run"
 	S.pt = 30.0
 	paused = true
 	var widx := []
 	for i in list.size() + 1:
 		var w := Train.car_w(i)
-		var z := minf(1920.0 / (w + 140.0), 1.62)
+		var z := minf(1920.0 / (w + 140.0), 1.3)
 		cam.zoom = Vector2(z, z)
-		cam.position = Vector2(Train.car_x(i) + w / 2.0, 585.0)
+		cam.position = Vector2(Train.car_x(i) + w / 2.0, 600.0)
 		plat_node.visible = false
 		plat_off = 99999.0
 		_view()

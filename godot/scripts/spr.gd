@@ -1,11 +1,18 @@
 class_name Spr
 extends RefCounted
-## Karakter chibi (kepala besar, badan mungil) digambar dari SVG lalu di-cache sebagai tekstur.
-## Beda dari Cozy Kost: semua orang di kereta punya seragam/aksesori sesuai perannya.
+## Karakter gaya ilustrasi cozy (±4 kepala, tampak samping / 3/4) digambar dari SVG lalu di-cache.
+## Semua pose menghadap KANAN; Npc membalik sprite untuk menghadap kiri.
+## Pose: stand, walk (2 frame), sit (pinggul = titik 0,0), work (tangan ke depan), lie (kasur = 0,0).
 
 static var _cache := {}
-const LN := "#5a3e2b"
+const LN := "#4e3627"
 static var RES := 1.6   # resolusi render; sprite di-skala 1/RES (alat sheet menaikkannya)
+
+## ukuran viewBox per pose: [kiri, atas, lebar, tinggi]
+const BOX := {
+	"stand": [-48, -192, 104, 198], "walk": [-48, -192, 104, 198], "work": [-48, -192, 110, 198],
+	"sit": [-42, -116, 112, 162], "lie": [-104, -62, 208, 72],
+}
 
 
 static func random_look(role := "", kacau := "") -> Dictionary:
@@ -14,259 +21,322 @@ static func random_look(role := "", kacau := "") -> Dictionary:
 	var r := randf()
 	if role == "" and kacau == "":
 		if r < 0.12: age = "kid"
-		elif r < 0.25: age = "old"
+		elif r < 0.26: age = "old"
 	if role != "" and D.CREW.has(role):
 		var cd: Dictionary = D.CREW[role]
 		if cd.get("fem", false): fem = true
 		elif role == "pramugara": fem = false
-	var styles := ["bob", "long", "bun", "pony"] if fem else ["short", "spiky", "side", "short"]
+	if role == "pemain": fem = true
+	var styles := ["bob", "long", "bun", "pony"] if fem else ["short", "side", "curly", "short"]
 	if age == "old" and not fem and randf() < 0.4: styles = ["bald"]
 	return {
-		"skin": D.SKINS.pick_random(), "hair": ("b8b8b8" if age == "old" else D.HAIRS.pick_random()),
+		"skin": D.SKINS.pick_random(), "hair": ("c9c4bc" if age == "old" else D.HAIRS.pick_random()),
 		"style": styles.pick_random(), "shirt": D.SHIRTS.pick_random(), "pants": D.PANTS.pick_random(),
 		"fem": fem, "age": age, "glasses": (age == "old" and randf() < 0.6) or randf() < 0.12,
 		"role": role, "kacau": kacau, "bag": randf() < 0.3, "bagc": D.BAGS.pick_random(),
+		"jacket": randf() < 0.35, "jc": D.SHIRTS.pick_random(), "skirt": fem and randf() < 0.45,
 	}
 
 
 static func key(L: Dictionary) -> String:
-	return "%s%s%s%s%s%s%s%s%s%s%s" % [L.skin, L.hair, L.style, L.shirt, L.pants, L.fem, L.age, L.glasses, L.role, L.kacau, L.bag]
+	return "%s%s%s%s%s%s%s%s%s%s%s%s%s%s" % [L.skin, L.hair, L.style, L.shirt, L.pants, L.fem, L.age, L.glasses, L.role, L.kacau, L.bag, L.get("jacket", false), L.get("jc", ""), L.get("skirt", false)]
 
 
-## pose: stand | walk | sit | lie | work. face: happy | neutral | angry | sleepy
 static func tex(L: Dictionary, pose: String, frame := 0, face := "happy") -> Texture2D:
-	var k := "%s|%s|%d|%s" % [key(L), pose, frame, face]
+	var k := "%s|%s|%d|%s|%.1f" % [key(L), pose, frame, face, RES]
 	if _cache.has(k):
 		return _cache[k]
-	var svg := ""
-	if pose == "lie":
-		svg = '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="-95 -75 190 80">%s</svg>' % [roundi(190 * RES), roundi(80 * RES), _lie(L, face)]
-	else:
-		var body := _fig(L, pose, frame, face)
-		if L.age == "kid":
-			body = '<g transform="scale(0.8)">%s</g>' % body
-		svg = '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="-60 -190 120 195">%s</svg>' % [roundi(120 * RES), roundi(195 * RES), body]
+	var b: Array = BOX[pose]
+	var body := ""
+	match pose:
+		"lie": body = _lie(L, face)
+		"sit": body = _sit(L, face)
+		_: body = _stand(L, pose, frame, face)
+	if L.age == "kid" and pose != "lie":
+		body = '<g transform="scale(0.78)">%s</g>' % body
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="%d %d %d %d">%s</svg>' % [roundi(b[2] * RES), roundi(b[3] * RES), b[0], b[1], b[2], b[3], body]
 	var img := Image.new()
 	if img.load_svg_from_string(svg, 1.0) != OK:
 		img = Image.create(8, 8, false, Image.FORMAT_RGBA8)
 	var t := ImageTexture.create_from_image(img)
-	if _cache.size() > 600:
+	if _cache.size() > 700:
 		_cache.clear()
 	_cache[k] = t
 	return t
 
 
-static func _c(cx: float, cy: float, r: float, fill: String, sw := 3.0) -> String:
-	return '<circle cx="%s" cy="%s" r="%s" fill="#%s" stroke="%s" stroke-width="%s"/>' % [cx, cy, r, fill, LN, sw]
-
-
-static func _rr(x: float, y: float, w: float, h: float, rx: float, fill: String, sw := 3.0) -> String:
-	return '<rect x="%s" y="%s" width="%s" height="%s" rx="%s" fill="#%s" stroke="%s" stroke-width="%s"/>' % [x, y, w, h, rx, fill, LN, sw]
-
-
-static func _arm(x0: float, y0: float, x1: float, y1: float, sh: String, sk: String) -> String:
-	return ('<path d="M%s %s L%s %s" stroke="%s" stroke-width="15" stroke-linecap="round"/>' % [x0, y0, x1, y1, LN]
-		+ '<path d="M%s %s L%s %s" stroke="#%s" stroke-width="9.5" stroke-linecap="round"/>' % [x0, y0, x1, y1, sh]
-		+ _c(x1, y1 + 3, 6, sk, 2.5))
-
-
+# ---------------------------------------------------------------- warna & peran
 static func _role(L: Dictionary) -> Dictionary:
 	if L.role == "pemain":
-		return {"uni": "e8765a", "hat": "pill", "hatc": "e8765a"}
+		return {"uni": "f6f1e6", "vest": "c8553d", "hat": "peak", "hatc": "2f3f66", "pants": "2f3f66", "scarf": "e7b24a", "skirt": true}
 	if L.role != "" and D.CREW.has(L.role):
-		return D.CREW[L.role]
+		var c: Dictionary = D.CREW[L.role].duplicate()
+		match L.role:
+			"pramugari": c.merge({"uni": "f6f1e6", "vest": "8e2e2e", "scarf": "c0533f", "skirt": true, "hat": "peak", "hatc": "2f3f66", "pants": "2f3f66"}, true)
+			"pramugara": c.merge({"uni": "f6f1e6", "vest": "8e2e2e", "tie": "c0533f", "hat": "peak", "hatc": "2f3f66", "pants": "2f3f66"}, true)
+			"kondektur": c.merge({"uni": "f6f1e6", "vest": "2f3f66", "tie": "c0533f", "pants": "2f3f66"}, true)
+			"tiket": c.merge({"uni": "f6f1e6", "vest": "3f6f9a", "pants": "2f3f66"}, true)
+			"restorasi": c.merge({"uni": "f6f1e6", "vest": "6a8f4e"}, true)
+		return c
 	return {}
 
 
-static func _fig(L: Dictionary, pose: String, f: int, face: String) -> String:
-	var sk: String = L.skin
+static func _colors(L: Dictionary) -> Dictionary:
 	var rd := _role(L)
 	var sh: String = rd.get("uni", L.shirt)
-	var pn: String = "2f3442" if not rd.is_empty() else L.pants
-	var kc: String = L.kacau
-	match kc:
-		"pencopet": sh = "e8e8e0"
-		"gelap": sh = "8a8f98"
-		"pengemis": sh = "a08a6a"
-		"perusuh": sh = "3a3a44"
-		"maling_koper", "sabotase": sh = "2a2a30"; pn = "1d1d22"
-		"selundup": sh = "8a6a44"
-		"petugas_palsu": sh = "6a4a8a"
-		"terlarang": sh = "4a5a4a"
+	var pn: String = rd.get("pants", "2f3442" if not rd.is_empty() else L.pants)
+	var jk := ""
+	if rd.is_empty() and L.get("jacket", false):
+		jk = L.get("jc", "")
+	match L.kacau:
+		"pencopet":
+			sh = "e8e8e0"
+			jk = ""
+		"gelap":
+			sh = "8a8f98"
+			jk = "6e737c"
+		"pengemis":
+			sh = "a08a6a"
+			jk = ""
+		"perusuh":
+			sh = "3a3a44"
+			jk = ""
+		"maling_koper", "sabotase":
+			sh = "2a2a30"
+			pn = "1d1d22"
+			jk = ""
+		"selundup":
+			sh = "8a6a44"
+			jk = "7a5a34"
+		"petugas_palsu":
+			sh = "6a4a8a"
+			jk = ""
+		"terlarang":
+			sh = "4a5a4a"
+			jk = ""
+	return {"sk": L.skin, "hr": L.hair, "sh": sh, "pn": pn, "jk": jk, "vest": rd.get("vest", ""), "shoe": "3e2c22",
+		"skirt": rd.get("skirt", L.get("skirt", false) and L.fem and L.kacau == "")}
+
+
+static func _limb(x0: float, y0: float, x1: float, y1: float, w: float, c: String) -> String:
+	return ('<path d="M%s %s L%s %s" stroke="%s" stroke-width="%s" stroke-linecap="round"/>' % [x0, y0, x1, y1, LN, w + 4]
+		+ '<path d="M%s %s L%s %s" stroke="#%s" stroke-width="%s" stroke-linecap="round"/>' % [x0, y0, x1, y1, c, w])
+
+
+static func _bend(pts: Array, w: float, c: String) -> String:
+	var d := "M%s %s" % [pts[0].x, pts[0].y]
+	for i in range(1, pts.size()):
+		d += " L%s %s" % [pts[i].x, pts[i].y]
+	return ('<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round"/>' % [d, LN, w + 4]
+		+ '<path d="%s" fill="none" stroke="#%s" stroke-width="%s" stroke-linecap="round" stroke-linejoin="round"/>' % [d, c, w])
+
+
+static func _shoe(x: float, y: float, c: String) -> String:
+	return '<path d="M%s %s q0 -9 9 -9 h8 q9 0 9 9 Z" fill="#%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/>' % [x - 6, y, c, LN]
+
+
+static func _hand(x: float, y: float, sk: String) -> String:
+	return '<circle cx="%s" cy="%s" r="5.5" fill="#%s" stroke="%s" stroke-width="2"/>' % [x, y, sk, LN]
+
+
+static func _dark(c: String, f := 0.82) -> String:
+	return Color(c).darkened(1.0 - f).to_html(false)
+
+
+## Badan atas (torso + kepala) dengan pinggul di (0, hy).
+static func _upper(L: Dictionary, C: Dictionary, hy: float, face: String, lean := 0.0) -> String:
 	var s := ""
-	# ---- kaki
-	if pose == "sit":
-		s += _rr(-17, -42, 14, 24, 6, pn) + _rr(3, -42, 14, 24, 6, pn)
-		s += '<ellipse cx="-10" cy="-17" rx="9" ry="5" fill="#5a4030" stroke="%s" stroke-width="2.5"/><ellipse cx="10" cy="-17" rx="9" ry="5" fill="#5a4030" stroke="%s" stroke-width="2.5"/>' % [LN, LN]
+	var t := hy - 58.0
+	if L.bag and L.role == "" and L.kacau == "":
+		s += '<rect x="-25" y="%s" width="15" height="34" rx="6" fill="#%s" stroke="%s" stroke-width="2.2"/>' % [t + 6, L.bagc, LN]
+	s += '<path d="M-16 %s Q-18 %s -9 %s L11 %s Q19 %s 18 %s L18 %s Q1 %s -16 %s Z" fill="#%s" stroke="%s" stroke-width="2.4" stroke-linejoin="round"/>' % [hy, t + 6, t, t, t + 6, t + 22, hy, hy + 4, hy, C.sh, LN]
+	if C.jk != "":
+		s += '<path d="M-13 %s Q-14 %s -8 %s L2 %s L2 %s L-13 %s Z" fill="#%s" stroke="%s" stroke-width="2.2"/>' % [hy, t + 6, t, t, hy, hy, C.jk, LN]
+		s += '<path d="M9 %s L15 %s L15 %s L10 %s Z" fill="#%s" stroke="%s" stroke-width="2"/>' % [t + 2, t + 18, hy, hy, C.jk, LN]
+	if C.vest != "":
+		s += '<path d="M-12 %s L-8 %s L4 %s L8 %s L14 %s L14 %s L-12 %s Z" fill="#%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/>' % [hy - 4, t + 4, t + 6, t + 22, t + 24, hy - 4, hy - 4, C.vest, LN]
+		s += '<circle cx="11" cy="%s" r="1.6" fill="#e7c25a"/><circle cx="11" cy="%s" r="1.6" fill="#e7c25a"/>' % [t + 32, t + 44]
+		s += '<rect x="-4" y="%s" width="9" height="5" rx="1.5" fill="#e7c25a" stroke="%s" stroke-width="1.2"/>' % [t + 14, LN]
+	var rd := _role(L)
+	if rd.has("tie"):
+		s += '<path d="M9 %s L12 %s L10 %s L7 %s Z" fill="#%s" stroke="%s" stroke-width="1.4"/>' % [t + 2, t + 4, t + 22, t + 4, rd.tie, LN]
+	if rd.has("scarf"):
+		s += '<path d="M-2 %s Q6 %s 14 %s L18 %s L12 %s Z" fill="#%s" stroke="%s" stroke-width="1.8"/>' % [t + 1, t + 8, t + 1, t + 12, t + 6, rd.scarf, LN]
+	if rd.has("apron"):
+		s += '<path d="M2 %s L15 %s L16 %s L4 %s Z" fill="#%s" stroke="%s" stroke-width="2"/>' % [t + 18, t + 18, hy + 18, hy + 18, rd.apron, LN]
+	if rd.get("cross", false):
+		s += '<path d="M0 %s h4 v4 h4 v4 h-4 v4 h-4 v-4 h-4 v-4 h4 Z" fill="#e0614a"/>' % (t + 14)
+	if L.role in ["kebersihan", "teknisi"]:
+		s += '<path d="M-13 %s L15 %s" stroke="#f6e27a" stroke-width="4"/>' % [t + 30, t + 30]
+	match L.kacau:
+		"pencopet":
+			for i in 3: s += '<path d="M-12 %s L14 %s" stroke="#3a3a44" stroke-width="4"/>' % [t + 12 + i * 14, t + 12 + i * 14]
+		"vandalis":
+			s += '<circle cx="-4" cy="%s" r="3" fill="#e0614a"/><circle cx="6" cy="%s" r="4" fill="#6ab0e0"/>' % [t + 18, t + 34]
+		"pengemis":
+			s += '<rect x="-6" y="%s" width="10" height="9" fill="#c9b48a" stroke="%s" stroke-width="1.5"/>' % [t + 30, LN]
+	s += '<rect x="-2" y="%s" width="9" height="9" fill="#%s"/>' % [t - 7, L.skin]
+	s += _head(L, C, Vector2(3 + lean, t - 24), face)
+	return s
+
+
+static func _stand(L: Dictionary, pose: String, f: int, face: String) -> String:
+	var C := _colors(L)
+	var s := ""
+	var a := 0.0
+	if pose == "walk":
+		a = 20.0 if f == 1 else -20.0
+	var hy := -80.0
+	var pn: String = C.pn
+	var arm_c: String = C.sh if C.jk == "" else C.jk
+	s += '<g transform="rotate(%s 0 %s)">%s%s</g>' % [-a, hy, _limb(-3, hy, -3, -8, 12, _dark(pn)), _shoe(-1, -1, C.shoe)]
+	if pose == "work":
+		s += _limb(4, hy - 50, 26, hy - 34, 10, _dark(arm_c))
 	else:
-		var a := 0
-		if pose == "walk": a = 15 if f == 1 else -15
-		s += '<g transform="rotate(%d -10 -40)">%s<ellipse cx="-10" cy="-3" rx="9" ry="5" fill="#5a4030" stroke="%s" stroke-width="2.5"/></g>' % [a, _rr(-16, -42, 12, 40, 5, pn), LN]
-		s += '<g transform="rotate(%d 10 -40)">%s<ellipse cx="10" cy="-3" rx="9" ry="5" fill="#5a4030" stroke="%s" stroke-width="2.5"/></g>' % [-a, _rr(4, -42, 12, 40, 5, pn), LN]
-	# ---- tas punggung (penumpang)
-	if L.bag and rd.is_empty() and kc == "":
-		s += _rr(-30, -84, 18, 34, 6, L.bagc)
-	# ---- lengan belakang & badan
-	var swing := 0.0
-	if pose == "walk": swing = 9.0 if f == 1 else -9.0
-	if L.fem and rd.is_empty() and kc == "" and pose != "sit":
-		s += '<path d="M-26 -50 L26 -50 L32 -34 L-32 -34 Z" fill="#%s" stroke="%s" stroke-width="3" stroke-linejoin="round"/>' % [sh, LN]
-	s += _rr(-26, -88, 52, 54, 18, sh)
-	# detail seragam
-	if not rd.is_empty():
-		if rd.has("apron"):
-			s += _rr(-18, -66, 36, 34, 6, rd.apron, 2.5)
-		if L.role in ["masinis", "kondektur", "tiket", "keamanan", "petugas_palsu"]:
-			s += '<path d="M0 -86 L0 -40" stroke="#e8d9a8" stroke-width="2"/>' + _c(-6, -70, 2.5, "e7c25a", 1.5) + _c(-6, -56, 2.5, "e7c25a", 1.5)
-		if L.role in ["pramugari", "pramugara", "pemain"]:
-			s += '<path d="M-10 -88 L0 -78 L10 -88 L6 -70 L0 -76 L-6 -70 Z" fill="#f6d36b" stroke="%s" stroke-width="2"/>' % LN
-		if rd.get("cross", false):
-			s += '<path d="M-4 -70 h8 v-6 h-8 Z M-9 -67 h18 v-6 h-18 Z" fill="#e0614a"/>'
-		if L.role == "kebersihan" or L.role == "teknisi":
-			s += '<path d="M-26 -60 L26 -60" stroke="#f6e27a" stroke-width="5"/>'
-		s += '<rect x="9" y="-80" width="10" height="6" rx="2" fill="#f6d36b" stroke="%s" stroke-width="1.5"/>' % LN
-	else:
-		match kc:
-			"pencopet":
-				for i in 3: s += '<path d="M-24 %d L24 %d" stroke="#3a3a44" stroke-width="5"/>' % [-78 + i * 14, -78 + i * 14]
-			"pengemis":
-				s += _rr(-14, -64, 14, 12, 2, "c9b48a", 2) + _rr(6, -80, 10, 10, 2, "8a7a5a", 2)
-			"vandalis":
-				s += _c(-10, -70, 4, "e0614a", 0) + _c(8, -58, 5, "6ab0e0", 0) + _c(12, -76, 3, "f6d36b", 0)
-			"selundup":
-				s += '<path d="M-26 -88 L-6 -40 M26 -88 L6 -40" stroke="%s" stroke-width="3"/>' % LN
-			"petugas_palsu":
-				s += _c(-6, -70, 2.5, "e7c25a", 1.5) + '<rect x="9" y="-80" width="10" height="6" rx="2" fill="#c0c0c0"/>'
-			_:
-				s += '<path d="M-9 -87 L0 -79 L9 -87" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/>'
-	# ---- lengan & aksesori tangan
+		s += '<g transform="rotate(%s 4 %s)">%s</g>' % [a * 0.5, hy - 50, _limb(4, hy - 50, 2, hy - 12, 10, _dark(arm_c))]
+	s += '<g transform="rotate(%s 0 %s)">%s%s</g>' % [a, hy, _limb(4, hy, 4, -8, 12, pn), _shoe(2, -1, C.shoe)]
+	if C.skirt:
+		s += '<path d="M-14 %s L16 %s L20 %s L-16 %s Z" fill="#%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/>' % [hy - 4, hy - 4, hy + 26, hy + 26, pn, LN]
+	s += _upper(L, C, hy, face)
 	var tool := _tool(L, pose)
 	if pose == "work":
-		s += _arm(-22, -80, -32, -50, sh, sk)
-		s += _arm(22, -80, 34, -98, sh, sk)
-		s += tool.replace("@X", "34").replace("@Y", "-102")
-	elif pose == "sit":
-		s += _arm(-22, -80, -26, -50, sh, sk) + _arm(22, -80, 26, -50, sh, sk)
+		s += _limb(6, hy - 50, 30, hy - 40, 10, arm_c) + _hand(32, hy - 40, C.sk)
+		s += tool.replace("@X", "34").replace("@Y", str(hy - 44))
 	else:
-		s += _arm(-22, -80, -30 - swing * 0.4, -48 + absf(swing) * 0.2, sh, sk)
-		s += _arm(22, -80, 30 + swing * 0.4, -48 + absf(swing) * 0.2, sh, sk)
+		s += '<g transform="rotate(%s 4 %s)">%s%s</g>' % [-a * 0.6, hy - 50, _limb(6, hy - 50, 8, hy - 12, 10, arm_c), _hand(8, hy - 9, C.sk)]
 		if tool != "":
-			s += tool.replace("@X", str(30 + swing * 0.4)).replace("@Y", "-46")
-	# ---- kepala
-	s += _head(L, face)
+			s += tool.replace("@X", "8").replace("@Y", str(hy - 6))
+	return s
+
+
+static func _sit(L: Dictionary, face: String) -> String:
+	var C := _colors(L)
+	var s := ""
+	var pn: String = C.pn
+	var arm_c: String = C.sh if C.jk == "" else C.jk
+	s += _bend([Vector2(-4, -6), Vector2(28, -8), Vector2(30, 32)], 13, _dark(pn)) + _shoe(33, 40, C.shoe)
+	s += _limb(2, -50, 26, -26, 10, _dark(arm_c))
+	s += _upper(L, C, 0.0, face, 1.0)
+	if C.skirt:
+		s += '<path d="M-12 -8 L30 -12 L32 4 L-12 4 Z" fill="#%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/>' % [pn, LN]
+	s += _bend([Vector2(2, -2), Vector2(32, -4), Vector2(34, 34)], 13, pn) + _shoe(37, 42, C.shoe)
+	s += _limb(6, -50, 30, -30, 10, arm_c) + _hand(33, -30, C.sk)
+	return s
+
+
+static func _lie(L: Dictionary, face: String) -> String:
+	var C := _colors(L)
+	var s := '<rect x="-96" y="-20" width="40" height="16" rx="7" fill="#f3e6f0" stroke="%s" stroke-width="2.2"/>' % LN
+	s += '<g transform="rotate(-80 -70 -26)">' + _head(L, C, Vector2(-70, -26), face) + '</g>'
+	s += '<path d="M-56 -30 Q10 -46 98 -30 L100 0 L-58 0 Z" fill="#9cc8ea" stroke="%s" stroke-width="2.6" stroke-linejoin="round"/>' % LN
+	s += '<path d="M-40 -22 Q20 -32 90 -22" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3"/>'
+	return s
+
+
+static func _head(L: Dictionary, C: Dictionary, c: Vector2, face: String) -> String:
+	var sk: String = C.sk
+	var hr: String = C.hr
+	var kc: String = L.kacau
+	var rd := _role(L)
+	var st: String = L.style
+	if kc == "gelap": st = "hood"
+	var s := '<g transform="translate(%s %s) scale(1.14)">' % [c.x, c.y - 3]
+	match st:
+		"long": s += '<path d="M-20 -6 Q-26 26 -14 30 L2 24 L2 0 Z" fill="#%s" stroke="%s" stroke-width="2.2"/>' % [hr, LN]
+		"pony": s += '<path d="M-18 -10 Q-34 -6 -32 14 Q-26 6 -18 4 Z" fill="#%s" stroke="%s" stroke-width="2.2"/>' % [hr, LN]
+		"bun": s += '<circle cx="-14" cy="-18" r="9" fill="#%s" stroke="%s" stroke-width="2.2"/>' % [hr, LN]
+		"bob": s += '<path d="M-21 -4 Q-24 16 -12 18 L4 16 L4 0 Z" fill="#%s" stroke="%s" stroke-width="2.2"/>' % [hr, LN]
+		"hood": s += '<circle cx="-2" cy="0" r="25" fill="#7a808a" stroke="%s" stroke-width="2.4"/>' % LN
+	s += '<path d="M-19 -4 Q-20 -22 0 -22 Q19 -22 21 -6 Q22 2 24 6 Q22 9 20 9 Q19 18 6 20 Q-14 22 -19 8 Z" fill="#%s" stroke="%s" stroke-width="2.4" stroke-linejoin="round"/>' % [sk, LN]
+	s += '<ellipse cx="-4" cy="2" rx="4.5" ry="6" fill="#%s" stroke="%s" stroke-width="2"/>' % [sk, LN]
+	match st:
+		"short": s += '<path d="M-21 2 Q-24 -26 2 -25 Q22 -24 21 -9 Q12 -16 2 -14 Q-4 -8 -10 -2 Z" fill="#%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/>' % [hr, LN]
+		"side": s += '<path d="M-21 2 Q-24 -28 4 -26 Q24 -22 22 -4 Q14 -14 6 -15 Q0 -10 -9 -3 Z" fill="#%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/>' % [hr, LN]
+		"curly":
+			s += '<path d="M-21 2 Q-24 -26 2 -25 Q22 -24 21 -9 Q12 -16 2 -14 Q-4 -8 -10 -2 Z" fill="#%s" stroke="%s" stroke-width="2.2"/>' % [hr, LN]
+			for i in 5: s += '<circle cx="%s" cy="%s" r="5" fill="#%s" stroke="%s" stroke-width="1.6"/>' % [-16 + i * 8, -23 + absi(i - 2) * 2, hr, LN]
+		"bob", "long", "pony", "bun": s += '<path d="M-22 6 Q-26 -26 2 -26 Q24 -24 22 -6 Q16 -16 8 -14 Q2 -12 -8 -8 Q-12 0 -14 8 Z" fill="#%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/>' % [hr, LN]
+		"bald": s += '<path d="M-20 -2 Q-20 -10 -14 -12" fill="none" stroke="#%s" stroke-width="5" stroke-linecap="round"/>' % hr
+		"hood": s += '<path d="M-25 8 Q-28 -30 2 -28 Q26 -26 24 -6 Q14 -18 0 -16 Q-12 -14 -18 10 Z" fill="#7a808a" stroke="%s" stroke-width="2.2"/>' % LN
+	if face == "sleepy":
+		s += '<path d="M8 -3 q4 3 8 0" fill="none" stroke="%s" stroke-width="2.2" stroke-linecap="round"/>' % LN
+	else:
+		s += '<ellipse cx="12" cy="-3" rx="2.4" ry="3.4" fill="#2e211a"/><circle cx="12.8" cy="-4.4" r="0.9" fill="#fff"/>'
+	if face == "angry" or kc in ["perusuh", "sabotase", "pencopet", "maling_koper"]:
+		s += '<path d="M7 -12 L17 -9" stroke="%s" stroke-width="2.6" stroke-linecap="round"/>' % LN
+	else:
+		s += '<path d="M8 -11 Q12 -13 16 -11" fill="none" stroke="%s" stroke-width="1.8" stroke-linecap="round"/>' % LN
+	var bl := "e0614a" if kc == "pemabuk" else "f39a8a"
+	s += '<ellipse cx="11" cy="6" rx="4.5" ry="2.6" fill="#%s" opacity="%s"/>' % [bl, ".8" if kc == "pemabuk" else ".5"]
+	match face:
+		"angry": s += '<path d="M12 13 Q16 10 19 13" fill="none" stroke="%s" stroke-width="2" stroke-linecap="round"/>' % LN
+		"neutral": s += '<path d="M13 12 H19" stroke="%s" stroke-width="2" stroke-linecap="round"/>' % LN
+		_:
+			if kc == "ribut": s += '<ellipse cx="17" cy="12" rx="3.5" ry="3" fill="#7a3a2a" stroke="%s" stroke-width="1.5"/>' % LN
+			else: s += '<path d="M12 11 Q16 15 20 11" fill="none" stroke="%s" stroke-width="2" stroke-linecap="round"/>' % LN
+	if L.glasses:
+		s += '<circle cx="13" cy="-3" r="6" fill="none" stroke="%s" stroke-width="1.8"/><path d="M7 -4 L-2 -6" stroke="%s" stroke-width="1.6"/>' % [LN, LN]
+	match kc:
+		"pencopet": s += '<rect x="2" y="-8" width="22" height="9" rx="4" fill="#2a2a30"/><circle cx="13" cy="-4" r="2" fill="#fff"/>'
+		"tiket_palsu", "terlarang": s += '<rect x="6" y="-8" width="16" height="9" rx="3" fill="#1d1d22"/><path d="M6 -5 L-4 -7" stroke="#1d1d22" stroke-width="2"/>'
+		"sabotase": s += '<path d="M-22 8 Q-26 -28 2 -27 Q24 -26 23 -6 L24 16 Q6 24 -20 14 Z" fill="#2a2a30" stroke="%s" stroke-width="2.2"/><rect x="5" y="-9" width="18" height="11" rx="5" fill="#%s"/><circle cx="13" cy="-3" r="2.5" fill="#2e211a"/>' % [LN, sk]
+		"perusuh": s += '<path d="M-22 -10 Q0 -22 22 -12 L22 -6 Q0 -16 -22 -4 Z" fill="#e0614a" stroke="%s" stroke-width="2"/>' % LN
+		"petugas_palsu": s += '<path d="M12 8 Q17 5 22 8" fill="none" stroke="#3a2a20" stroke-width="3" stroke-linecap="round"/>'
+		"ribut": s += '<rect x="-8" y="-8" width="7" height="16" rx="2" fill="#3a3a44" stroke="%s" stroke-width="1.5"/>' % LN
+	var hat: String = rd.get("hat", "none")
+	var hc: String = rd.get("hatc", "2f4a7a")
+	match kc:
+		"pencopet", "maling_koper":
+			hat = "beanie"
+			hc = "2a2a30"
+		"pengamen", "vandalis":
+			hat = "cap"
+			hc = "e07a5f" if kc == "pengamen" else "4a7fa8"
+		"petugas_palsu":
+			hat = "peak"
+			hc = "6a4a8a"
+		"selundup":
+			hat = "fedora"
+			hc = "6b4a35"
+	match hat:
+		"cap": s += '<path d="M-21 -10 Q-22 -30 0 -30 Q20 -30 20 -12 Z" fill="#%s" stroke="%s" stroke-width="2.2"/><path d="M14 -13 Q26 -14 32 -10 Q24 -8 14 -9 Z" fill="#%s" stroke="%s" stroke-width="2"/>' % [hc, LN, _dark(hc), LN]
+		"peak": s += '<path d="M-20 -14 L-22 -30 Q0 -38 22 -28 L20 -14 Z" fill="#%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/><path d="M-20 -17 L20 -17" stroke="#e7c25a" stroke-width="3"/><path d="M12 -15 Q24 -15 30 -11 L14 -11 Z" fill="#2a2a30" stroke="%s" stroke-width="1.8"/>' % [hc, LN, LN]
+		"pill": s += '<path d="M-20 -14 L-22 -30 Q0 -38 22 -28 L20 -14 Z" fill="#%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/><path d="M-20 -17 L20 -17" stroke="#e7c25a" stroke-width="3"/>' % [hc, LN]
+		"chef": s += '<path d="M-16 -18 Q-28 -36 -12 -42 Q-6 -56 6 -46 Q22 -52 22 -36 Q32 -30 18 -18 Z" fill="#fff" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/><rect x="-17" y="-22" width="36" height="8" rx="3" fill="#fff" stroke="%s" stroke-width="2"/>' % [LN, LN]
+		"beanie": s += '<path d="M-21 -8 Q-22 -32 0 -32 Q21 -32 20 -10 Z" fill="#%s" stroke="%s" stroke-width="2.2"/><rect x="-22" y="-13" width="43" height="7" rx="3" fill="#%s" stroke="%s" stroke-width="1.8"/>' % [hc, LN, hc, LN]
+		"beret": s += '<ellipse cx="0" cy="-22" rx="24" ry="9" fill="#%s" stroke="%s" stroke-width="2.2" transform="rotate(-8 0 -22)"/>' % [hc, LN]
+		"helmet": s += '<path d="M-22 -10 Q-22 -34 0 -34 Q22 -34 22 -10 Z" fill="#%s" stroke="%s" stroke-width="2.2"/><path d="M-24 -11 L30 -11" stroke="%s" stroke-width="5" stroke-linecap="round"/><path d="M-24 -11 L30 -11" stroke="#%s" stroke-width="2.5" stroke-linecap="round"/>' % [hc, LN, LN, hc]
+		"nurse": s += '<path d="M-12 -18 L-10 -32 L14 -32 L16 -18 Z" fill="#fff" stroke="%s" stroke-width="2"/><path d="M1 -30 h3 v3 h3 v3 h-3 v3 h-3 v-3 h-3 v-3 h3 Z" fill="#e0614a"/>' % LN
+		"fedora": s += '<path d="M-30 -14 Q0 -8 32 -14 Q26 -18 16 -18 L14 -32 Q0 -38 -14 -32 L-16 -18 Q-26 -18 -30 -14 Z" fill="#%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/>' % [hc, LN]
+	s += '</g>'
 	return s
 
 
 static func _tool(L: Dictionary, pose: String) -> String:
 	var kc: String = L.kacau
 	match kc:
-		"pengamen": return '<g transform="translate(@X @Y) rotate(-30)"><ellipse cx="0" cy="8" rx="13" ry="16" fill="#d9a05a" stroke="%s" stroke-width="2.5"/><circle cx="0" cy="8" r="4" fill="#5a3e2b"/><rect x="-3" y="-34" width="6" height="30" fill="#8a5a34" stroke="%s" stroke-width="2"/></g>' % [LN, LN]
-		"asongan": return '<g transform="translate(-6 -60)"><rect x="-30" y="0" width="60" height="16" rx="3" fill="#d9a46a" stroke="%s" stroke-width="2.5"/><rect x="-24" y="-8" width="10" height="10" fill="#e0614a"/><rect x="-8" y="-9" width="10" height="11" fill="#6ab0e0"/><rect x="8" y="-7" width="12" height="9" fill="#f6d36b"/></g>' % LN
-		"pengemis": return '<g transform="translate(@X @Y)"><path d="M-8 0 L8 0 L6 12 L-6 12 Z" fill="#c9c9c0" stroke="%s" stroke-width="2"/></g>' % LN
-		"pemabuk": return '<g transform="translate(@X @Y) rotate(20)"><rect x="-5" y="-22" width="10" height="26" rx="3" fill="#6a9a5a" stroke="%s" stroke-width="2"/><rect x="-2.5" y="-30" width="5" height="9" fill="#6a9a5a" stroke="%s" stroke-width="1.5"/></g>' % [LN, LN]
-		"ribut": return ""
-		"vandalis": return '<g transform="translate(@X @Y)"><rect x="-6" y="-20" width="12" height="22" rx="3" fill="#e0614a" stroke="%s" stroke-width="2"/><rect x="-3" y="-26" width="6" height="6" fill="#ddd"/></g>' % LN
-		"maling_koper": return '<g transform="translate(@X @Y)"><path d="M-12 -4 Q0 -14 12 -4 L14 22 L-14 22 Z" fill="#b59a6a" stroke="%s" stroke-width="2.5"/></g>' % LN
-		"selundup": return '<g transform="translate(@X @Y)"><rect x="-16" y="-6" width="30" height="24" rx="2" fill="#c9965a" stroke="%s" stroke-width="2.5"/><path d="M-16 4 H14" stroke="#8a5a34" stroke-width="2"/></g>' % LN
-		"tiket_palsu": return '<g transform="translate(@X @Y)"><rect x="-4" y="-14" width="18" height="10" fill="#f6d36b" stroke="%s" stroke-width="1.5" transform="rotate(-20)"/><rect x="-2" y="-12" width="18" height="10" fill="#f3a9a0" stroke="%s" stroke-width="1.5" transform="rotate(5)"/></g>' % [LN, LN]
-		"terlarang": return '<g transform="translate(@X @Y)"><rect x="-14" y="-4" width="26" height="22" rx="3" fill="#3a3a3a" stroke="%s" stroke-width="2.5"/><text x="-1" y="14" font-size="16" font-weight="bold" text-anchor="middle" fill="#f6d36b">!</text></g>' % LN
-		"sabotase": return '<g transform="translate(@X @Y) rotate(-35)"><rect x="-3" y="-28" width="6" height="30" fill="#9aa4ad" stroke="%s" stroke-width="2"/><circle cx="0" cy="-30" r="7" fill="none" stroke="#9aa4ad" stroke-width="5"/></g>' % LN
+		"pengamen": return '<g transform="translate(@X @Y) rotate(-60)"><ellipse cx="0" cy="8" rx="10" ry="13" fill="#d9a05a" stroke="%s" stroke-width="2"/><circle cx="0" cy="8" r="3" fill="#5a3e2b"/><rect x="-2.5" y="-26" width="5" height="24" fill="#8a5a34" stroke="%s" stroke-width="1.6"/></g>' % [LN, LN]
+		"asongan": return '<g transform="translate(@X @Y)"><rect x="-4" y="-10" width="36" height="12" rx="2" fill="#d9a46a" stroke="%s" stroke-width="2"/><rect x="0" y="-17" width="8" height="8" fill="#e0614a"/><rect x="12" y="-18" width="8" height="9" fill="#6ab0e0"/><rect x="22" y="-16" width="8" height="7" fill="#f6d36b"/></g>' % LN
+		"pengemis": return '<g transform="translate(@X @Y)"><path d="M-6 0 L8 0 L6 10 L-4 10 Z" fill="#c9c9c0" stroke="%s" stroke-width="1.8"/></g>' % LN
+		"pemabuk": return '<g transform="translate(@X @Y) rotate(25)"><rect x="-4" y="-18" width="8" height="22" rx="3" fill="#6a9a5a" stroke="%s" stroke-width="1.8"/><rect x="-2" y="-25" width="4" height="8" fill="#6a9a5a" stroke="%s" stroke-width="1.4"/></g>' % [LN, LN]
+		"vandalis": return '<g transform="translate(@X @Y)"><rect x="-4" y="-16" width="9" height="18" rx="2" fill="#e0614a" stroke="%s" stroke-width="1.8"/><rect x="-2" y="-21" width="5" height="5" fill="#ddd"/></g>' % LN
+		"maling_koper": return '<g transform="translate(@X @Y)"><path d="M-10 -2 Q0 -12 10 -2 L12 20 L-12 20 Z" fill="#b59a6a" stroke="%s" stroke-width="2"/></g>' % LN
+		"selundup": return '<g transform="translate(@X @Y)"><rect x="-8" y="-4" width="26" height="20" rx="2" fill="#c9965a" stroke="%s" stroke-width="2"/><path d="M-8 4 H18" stroke="#8a5a34" stroke-width="2"/></g>' % LN
+		"tiket_palsu": return '<g transform="translate(@X @Y)"><rect x="-2" y="-12" width="16" height="9" fill="#f6d36b" stroke="%s" stroke-width="1.4" transform="rotate(-20)"/><rect x="0" y="-10" width="16" height="9" fill="#f3a9a0" stroke="%s" stroke-width="1.4" transform="rotate(5)"/></g>' % [LN, LN]
+		"terlarang": return '<g transform="translate(@X @Y)"><rect x="-8" y="-4" width="22" height="18" rx="3" fill="#3a3a3a" stroke="%s" stroke-width="2"/><text x="3" y="11" font-size="13" font-weight="bold" text-anchor="middle" fill="#f6d36b">!</text></g>' % LN
+		"sabotase": return '<g transform="translate(@X @Y) rotate(-35)"><rect x="-2.5" y="-24" width="5" height="26" fill="#9aa4ad" stroke="%s" stroke-width="1.8"/><circle cx="0" cy="-26" r="6" fill="none" stroke="#9aa4ad" stroke-width="4"/></g>' % LN
 	if pose != "work":
+		if L.bag and L.role == "" and kc == "":
+			return '<g transform="translate(@X @Y)"><rect x="-6" y="0" width="26" height="20" rx="4" fill="#%s" stroke="%s" stroke-width="2"/><path d="M2 0 v-6 h10 v6" fill="none" stroke="%s" stroke-width="2"/></g>' % [L.bagc, LN, LN]
 		return ""
 	match L.role:
-		"kebersihan": return '<g transform="translate(@X @Y) rotate(25)"><rect x="-3" y="-10" width="6" height="80" fill="#c08a4a" stroke="%s" stroke-width="2"/><path d="M-14 70 L14 70 L18 92 L-18 92 Z" fill="#f6d36b" stroke="%s" stroke-width="2.5"/></g>' % [LN, LN]
-		"teknisi": return '<g transform="translate(@X @Y) rotate(-30)"><rect x="-3" y="-30" width="6" height="32" fill="#9aa4ad" stroke="%s" stroke-width="2"/><circle cx="0" cy="-32" r="7" fill="none" stroke="#9aa4ad" stroke-width="5"/></g>' % LN
-		"kondektur", "tiket": return '<g transform="translate(@X @Y)"><rect x="-12" y="-16" width="22" height="28" rx="3" fill="#fff4dc" stroke="%s" stroke-width="2.5"/><path d="M-7 -8 H5 M-7 -2 H5 M-7 4 H2" stroke="#9a8a7a" stroke-width="2"/></g>' % LN
-		"keamanan": return '<g transform="translate(@X @Y)"><path d="M-10 -6 L10 -6 L8 10 L-8 10 Z" fill="#f6d36b" stroke="%s" stroke-width="2"/></g>' % LN
-		"medis": return '<g transform="translate(@X @Y)"><rect x="-14" y="-10" width="28" height="20" rx="4" fill="#fff" stroke="%s" stroke-width="2.5"/><path d="M-2 -6 h4 v4 h4 v4 h-4 v4 h-4 v-4 h-4 v-4 h4 Z" fill="#e0614a"/></g>' % LN
-		"bagasi": return '<g transform="translate(@X @Y)"><rect x="-16" y="-12" width="30" height="24" rx="5" fill="#c0533f" stroke="%s" stroke-width="2.5"/><path d="M-6 -12 v-6 h10 v6" fill="none" stroke="%s" stroke-width="2.5"/></g>' % [LN, LN]
-	# baki dengan cangkir (pelayan, barista, koki, pemain)
-	return '<g transform="translate(@X @Y)"><ellipse cx="0" cy="0" rx="20" ry="5" fill="#d9d2c4" stroke="%s" stroke-width="2.5"/><path d="M-8 -14 L8 -14 L6 -2 L-6 -2 Z" fill="#fff" stroke="%s" stroke-width="2"/><path d="M-3 -22 q3 -4 0 -8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>' % [LN, LN]
-
-
-static func _head(L: Dictionary, face: String, ox := 0.0, oy := 0.0) -> String:
-	var sk: String = L.skin
-	var hr: String = L.hair
-	var kc: String = L.kacau
-	var rd := _role(L)
-	var s := '<g transform="translate(%s %s)">' % [ox, oy]
-	var st: String = L.style
-	if kc in ["gelap"]:
-		st = "hood"
-	# rambut belakang
-	match st:
-		"long": s += '<path d="M-38 -128 Q-44 -80 -30 -84 L30 -84 Q44 -80 38 -128 Z" fill="#%s" stroke="%s" stroke-width="3"/>' % [hr, LN]
-		"pony": s += '<path d="M28 -140 Q56 -120 40 -92 Q34 -110 26 -118 Z" fill="#%s" stroke="%s" stroke-width="3"/>' % [hr, LN]
-		"hood": s += _c(0, -122, 42, "7a808a")
-	s += '<ellipse cx="-35" cy="-118" rx="6" ry="8" fill="#%s" stroke="%s" stroke-width="2.5"/><ellipse cx="35" cy="-118" rx="6" ry="8" fill="#%s" stroke="%s" stroke-width="2.5"/>' % [sk, LN, sk, LN]
-	s += _c(0, -122, 35, sk)
-	# rambut depan
-	match st:
-		"short": s += '<path d="M-35 -124 Q-36 -160 0 -160 Q36 -160 35 -124 Q24 -140 0 -138 Q-20 -140 -35 -124 Z" fill="#%s" stroke="%s" stroke-width="3" stroke-linejoin="round"/>' % [hr, LN]
-		"spiky": s += '<path d="M-36 -122 L-34 -148 L-22 -142 L-16 -162 L-4 -148 L6 -164 L14 -148 L28 -158 L28 -142 L37 -124 Q20 -138 0 -136 Q-20 -138 -36 -122 Z" fill="#%s" stroke="%s" stroke-width="3" stroke-linejoin="round"/>' % [hr, LN]
-		"side": s += '<path d="M-35 -120 Q-38 -160 4 -160 Q38 -158 35 -122 Q30 -134 12 -142 Q-6 -132 -35 -120 Z" fill="#%s" stroke="%s" stroke-width="3" stroke-linejoin="round"/>' % [hr, LN]
-		"bob", "long": s += '<path d="M-37 -100 Q-44 -162 0 -160 Q44 -162 37 -100 L30 -100 Q30 -128 14 -136 Q-6 -126 -30 -128 L-30 -100 Z" fill="#%s" stroke="%s" stroke-width="3" stroke-linejoin="round"/>' % [hr, LN]
-		"bun": s += _c(0, -162, 14, hr) + '<path d="M-36 -116 Q-40 -160 0 -158 Q40 -160 36 -116 Q30 -138 0 -138 Q-30 -138 -36 -116 Z" fill="#%s" stroke="%s" stroke-width="3" stroke-linejoin="round"/>' % [hr, LN]
-		"pony": s += '<path d="M-36 -118 Q-40 -160 0 -158 Q40 -160 36 -118 Q26 -138 -4 -136 Q-24 -134 -36 -118 Z" fill="#%s" stroke="%s" stroke-width="3" stroke-linejoin="round"/>' % [hr, LN]
-		"bald": s += '<path d="M-35 -118 Q-38 -134 -30 -136 M35 -118 Q38 -134 30 -136" fill="none" stroke="#%s" stroke-width="7" stroke-linecap="round"/>' % hr
-		"hood": s += '<path d="M-42 -112 Q-46 -168 0 -166 Q46 -168 42 -112 Q36 -150 0 -150 Q-36 -150 -42 -112 Z" fill="#7a808a" stroke="%s" stroke-width="3"/>' % LN
-	# wajah
-	var ey := -118.0
-	match face:
-		"sleepy": s += '<path d="M-17 %s q5 4 10 0 M7 %s q5 4 10 0" fill="none" stroke="%s" stroke-width="3" stroke-linecap="round"/>' % [ey, ey, LN]
-		_:
-			s += '<ellipse cx="-12" cy="%s" rx="4" ry="5.5" fill="#3a2a20"/><ellipse cx="12" cy="%s" rx="4" ry="5.5" fill="#3a2a20"/>' % [ey, ey]
-			s += '<circle cx="-10.5" cy="%s" r="1.6" fill="#fff"/><circle cx="13.5" cy="%s" r="1.6" fill="#fff"/>' % [ey - 2, ey - 2]
-	if face == "angry" or kc in ["perusuh", "sabotase", "pencopet", "maling_koper"]:
-		s += '<path d="M-20 -130 L-6 -125 M20 -130 L6 -125" stroke="%s" stroke-width="3.5" stroke-linecap="round"/>' % LN
-	if kc != "sabotase":
-		var bl := "e0614a" if kc == "pemabuk" else "f39a8a"
-		s += '<ellipse cx="-21" cy="-106" rx="6" ry="3.5" fill="#%s" opacity="%s"/><ellipse cx="21" cy="-106" rx="6" ry="3.5" fill="#%s" opacity="%s"/>' % [bl, ".8" if kc == "pemabuk" else ".55", bl, ".8" if kc == "pemabuk" else ".55"]
-	match face:
-		"angry": s += '<path d="M-6 -100 Q0 -106 6 -100" fill="none" stroke="%s" stroke-width="3" stroke-linecap="round"/>' % LN
-		"neutral": s += '<path d="M-5 -103 H5" stroke="%s" stroke-width="3" stroke-linecap="round"/>' % LN
-		_:
-			if kc == "ribut": s += '<ellipse cx="0" cy="-101" rx="6" ry="5" fill="#7a3a2a" stroke="%s" stroke-width="2"/>' % LN
-			else: s += '<path d="M-6 -104 Q0 -98 6 -104" fill="none" stroke="%s" stroke-width="3" stroke-linecap="round"/>' % LN
-	if L.glasses:
-		s += '<circle cx="-12" cy="-118" r="9" fill="none" stroke="%s" stroke-width="2.5"/><circle cx="12" cy="-118" r="9" fill="none" stroke="%s" stroke-width="2.5"/><path d="M-3 -118 H3" stroke="%s" stroke-width="2.5"/>' % [LN, LN, LN]
-	# aksesori wajah pengacau
-	match kc:
-		"pencopet": s += '<rect x="-26" y="-125" width="52" height="12" rx="6" fill="#2a2a30"/><circle cx="-12" cy="-119" r="3" fill="#fff"/><circle cx="12" cy="-119" r="3" fill="#fff"/>'
-		"tiket_palsu", "terlarang": s += '<rect x="-25" y="-126" width="21" height="14" rx="5" fill="#1d1d22"/><rect x="4" y="-126" width="21" height="14" rx="5" fill="#1d1d22"/><path d="M-4 -120 H4" stroke="#1d1d22" stroke-width="3"/>'
-		"sabotase": s += '<path d="M-35 -110 Q-38 -160 0 -160 Q38 -160 35 -110 L35 -100 Q0 -90 -35 -100 Z" fill="#2a2a30" stroke="%s" stroke-width="3"/><rect x="-24" y="-126" width="48" height="16" rx="8" fill="#%s"/><circle cx="-11" cy="-118" r="4" fill="#3a2a20"/><circle cx="11" cy="-118" r="4" fill="#3a2a20"/>' % [LN, sk]
-		"perusuh": s += '<path d="M-36 -134 Q0 -150 36 -134 L36 -126 Q0 -140 -36 -126 Z" fill="#e0614a" stroke="%s" stroke-width="2.5"/>' % LN
-		"petugas_palsu": s += '<path d="M-12 -108 Q-6 -112 0 -108 Q6 -112 12 -108" fill="none" stroke="#3a2a20" stroke-width="4" stroke-linecap="round"/>'
-		"ribut": s += '<rect x="30" y="-132" width="10" height="20" rx="3" fill="#3a3a44" stroke="%s" stroke-width="2"/>' % LN
-	# topi
-	var hat: String = rd.get("hat", "none")
-	var hc: String = rd.get("hatc", "2f4a7a")
-	match kc:
-		"pencopet", "maling_koper": hat = "beanie"; hc = "2a2a30"
-		"pengamen", "vandalis": hat = "cap"; hc = "e07a5f" if kc == "pengamen" else "4a7fa8"
-		"asongan": hat = "none"
-		"petugas_palsu": hat = "peak"; hc = "6a4a8a"
-		"selundup": hat = "fedora"; hc = "6b4a35"
-	match hat:
-		"cap": s += '<path d="M-34 -138 Q-34 -166 0 -166 Q34 -166 34 -138 Z" fill="#%s" stroke="%s" stroke-width="3"/><path d="M-6 -138 Q26 -140 44 -132 Q30 -128 -6 -132 Z" fill="#%s" stroke="%s" stroke-width="2.5"/>' % [hc, LN, hc, LN]
-		"peak": s += '<path d="M-36 -140 L-40 -160 Q0 -172 40 -160 L36 -140 Z" fill="#%s" stroke="%s" stroke-width="3" stroke-linejoin="round"/><path d="M-36 -142 H36" stroke="#e7c25a" stroke-width="4"/><path d="M-30 -140 Q0 -128 30 -140" fill="#2a2a30" stroke="%s" stroke-width="2.5"/>' % [hc, LN, LN]
-		"pill": s += '<rect x="-18" y="-168" width="36" height="16" rx="5" fill="#%s" stroke="%s" stroke-width="2.5" transform="rotate(-8 0 -160)"/><path d="M-30 -86 Q0 -74 30 -86" fill="none" stroke="#f6d36b" stroke-width="6" stroke-linecap="round"/>' % [hc, LN]
-		"chef": s += '<path d="M-26 -144 Q-40 -170 -18 -176 Q-10 -196 6 -184 Q26 -194 30 -172 Q44 -164 26 -144 Z" fill="#fff" stroke="%s" stroke-width="3" stroke-linejoin="round"/><rect x="-26" y="-150" width="52" height="12" rx="4" fill="#fff" stroke="%s" stroke-width="2.5"/>' % [LN, LN]
-		"beanie": s += '<path d="M-36 -132 Q-38 -170 0 -170 Q38 -170 36 -132 Z" fill="#%s" stroke="%s" stroke-width="3"/><rect x="-37" y="-140" width="74" height="10" rx="4" fill="#%s" stroke="%s" stroke-width="2.5"/>' % [hc, LN, hc, LN]
-		"beret": s += '<ellipse cx="-6" cy="-152" rx="36" ry="14" fill="#%s" stroke="%s" stroke-width="3" transform="rotate(-10 0 -152)"/>' % [hc, LN]
-		"helmet": s += '<path d="M-38 -134 Q-38 -172 0 -172 Q38 -172 38 -134 Z" fill="#%s" stroke="%s" stroke-width="3"/><rect x="-42" y="-138" width="84" height="8" rx="4" fill="#%s" stroke="%s" stroke-width="2.5"/>' % [hc, LN, hc, LN]
-		"nurse": s += '<path d="M-22 -150 L-18 -168 L18 -168 L22 -150 Z" fill="#fff" stroke="%s" stroke-width="2.5"/><path d="M-2 -165 h4 v4 h4 v4 h-4 v4 h-4 v-4 h-4 v-4 h4 Z" fill="#e0614a"/>' % LN
-		"fedora": s += '<path d="M-48 -140 Q0 -132 48 -140 Q40 -146 26 -146 L22 -168 Q0 -176 -22 -168 L-26 -146 Q-40 -146 -48 -140 Z" fill="#%s" stroke="%s" stroke-width="3" stroke-linejoin="round"/>' % [hc, LN]
-	s += '</g>'
-	return s
-
-
-static func _lie(L: Dictionary, face: String) -> String:
-	# tidur menyamping di ranjang susun: kepala di kiri, selimut menutup badan
-	var s := '<g transform="rotate(-90 -40 -30) translate(-40 92)">' + _head(L, face) + '</g>'
-	s += '<path d="M-48 -44 Q10 -58 86 -44 L88 -4 L-50 -4 Z" fill="#9cc8ea" stroke="%s" stroke-width="3" stroke-linejoin="round"/>' % LN
-	s += '<path d="M-30 -30 Q20 -40 80 -30" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3"/>'
-	return s
+		"kebersihan": return '<g transform="translate(@X @Y) rotate(30)"><rect x="-2.5" y="-8" width="5" height="70" fill="#c08a4a" stroke="%s" stroke-width="1.8"/><path d="M-11 60 L11 60 L14 78 L-14 78 Z" fill="#f6d36b" stroke="%s" stroke-width="2"/></g>' % [LN, LN]
+		"teknisi": return '<g transform="translate(@X @Y) rotate(-30)"><rect x="-2.5" y="-26" width="5" height="28" fill="#9aa4ad" stroke="%s" stroke-width="1.8"/><circle cx="0" cy="-28" r="6" fill="none" stroke="#9aa4ad" stroke-width="4"/></g>' % LN
+		"kondektur", "tiket": return '<g transform="translate(@X @Y)"><rect x="-6" y="-14" width="18" height="24" rx="3" fill="#fff4dc" stroke="%s" stroke-width="2"/><path d="M-2 -7 H8 M-2 -2 H8 M-2 3 H6" stroke="#9a8a7a" stroke-width="1.8"/></g>' % LN
+		"keamanan": return '<g transform="translate(@X @Y)"><path d="M-6 -6 L12 -6 L10 8 L-4 8 Z" fill="#f6d36b" stroke="%s" stroke-width="1.8"/></g>' % LN
+		"medis": return '<g transform="translate(@X @Y)"><rect x="-6" y="-8" width="24" height="17" rx="4" fill="#fff" stroke="%s" stroke-width="2"/><path d="M4 -5 h3 v4 h4 v3 h-4 v4 h-3 v-4 h-4 v-3 h4 Z" fill="#e0614a"/></g>' % LN
+		"bagasi": return '<g transform="translate(@X @Y)"><rect x="-6" y="-10" width="26" height="20" rx="4" fill="#c0533f" stroke="%s" stroke-width="2"/><path d="M2 -10 v-5 h10 v5" fill="none" stroke="%s" stroke-width="2"/></g>' % [LN, LN]
+	return '<g transform="translate(@X @Y)"><ellipse cx="6" cy="0" rx="18" ry="4" fill="#d9d2c4" stroke="%s" stroke-width="2"/><path d="M-2 -12 L10 -12 L9 -2 L-1 -2 Z" fill="#fff" stroke="%s" stroke-width="1.8"/><path d="M14 -10 L22 -10 L21 -2 L15 -2 Z" fill="#fff" stroke="%s" stroke-width="1.8"/><path d="M3 -18 q3 -4 0 -7" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>' % [LN, LN, LN]
 
 
 # ---------------------------------------------------------------- ikon kecil (gelembung pesanan, tombol)

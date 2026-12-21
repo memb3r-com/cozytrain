@@ -3,7 +3,7 @@ extends Node2D
 ## Satu karakter: penumpang, kru, pengacau atau pemain. Gerak 1 dimensi (sepanjang lorong / peron)
 ## lewat daftar titik `go()`, lalu duduk / tidur / bekerja.
 
-const K := 0.86            # skala karakter di dunia
+const K := 0.86            # skala karakter di dunia (berdiri ±160 px)
 
 var g
 var kind := "pass"         # pass | crew | kacau | player
@@ -50,14 +50,8 @@ func _refresh() -> void:
 	spr.texture = t
 	var s := K / Spr.RES
 	spr.scale = Vector2(s * facing, s)
-	var w := t.get_width() * s
-	var h := t.get_height() * s
-	if pose == "lie":
-		# viewBox -95..95, -75..5 → titik (0,0) = kasur
-		spr.position = Vector2(-95 * K * facing, -75 * K)
-	else:
-		spr.position = Vector2(-60 * K * facing, -190 * K)
-	var _u := Vector2(w, h)
+	var b: Array = Spr.BOX[pose]
+	spr.position = Vector2(b[0] * K * facing, b[1] * K)
 
 
 func set_pose(p: String, f := "") -> void:
@@ -141,26 +135,34 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 
+func _top() -> float:
+	var top := -186.0 * K
+	if pose == "sit": top = -112.0 * K
+	if pose == "lie": top = -58.0
+	if L.get("age", "") == "kid" and pose != "lie": top *= 0.8
+	return top
+
+
 func _draw() -> void:
-	var top := -200.0 * K if pose != "lie" else -80.0
-	if pose == "sit":
-		top = -205.0 * K
-	if L.get("age", "") == "kid":
-		top += 30
+	var top := _top()
 	if bubble != "":
-		var c := Vector2(0, top - 46)
-		draw_circle(c + Vector2(0, 30), 9, Color.WHITE)
-		draw_circle(c, 40, Color.WHITE)
-		draw_arc(c, 40, 0, TAU, 32, D.C_LINE, 4, true)
+		var c := Vector2(10 * facing, top - 38)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 22), c + Vector2(8, 22), c + Vector2(-6 * facing, 40)]), Color.WHITE)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color.WHITE
+		sb.set_corner_radius_all(18)
+		sb.border_color = D.C_LINE
+		sb.set_border_width_all(3)
+		draw_style_box(sb, Rect2(c - Vector2(34, 26), Vector2(68, 52)))
 		if bubble_t > 0:
 			var col := Color("8cc084").lerp(D.C_RED, bubble_t)
-			draw_arc(c, 46, -PI / 2, -PI / 2 + TAU * (1.0 - bubble_t), 32, col, 6, true)
-		var ic := Spr.icon(bubble, 52)
-		draw_texture(ic, c - Vector2(26, 26))
+			draw_line(c + Vector2(-26, 30), c + Vector2(-26 + 52 * (1.0 - bubble_t), 30), col, 5)
+		var ic := Spr.icon(bubble, 44)
+		draw_texture(ic, c - Vector2(22, 22))
 	if alert:
 		var a := Spr.icon("alert", 50)
 		var bob := sin(Time.get_ticks_msec() / 160.0) * 5
-		draw_texture(a, Vector2(-25, top - 60 + bob))
+		draw_texture(a, Vector2(-25, top - 56 + bob))
 	if tag != "" and g:
 		var f: Font = g.font
 		var w := f.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 24
@@ -173,24 +175,46 @@ func _draw() -> void:
 		draw_style_box(sb, r)
 		draw_string(f, Vector2(-w / 2 + 12, top - 10), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, D.C_TEXT)
 	if pose == "work" and work_dur > 0:
-		var c2 := Vector2(46, top + 30)
+		var c2 := Vector2(40 * facing, top + 20)
 		draw_circle(c2, 18, Color(1, 1, 1, 0.9))
 		draw_arc(c2, 16, -PI / 2, -PI / 2 + TAU * clampf(work_t / work_dur, 0, 1), 24, Color("5fa36a"), 6, true)
+	if kind == "crew" and L.get("role", "") in ["pramugari", "restorasi"] and pose in ["walk", "stand"]:
+		_trolley(Vector2(52 * facing, 0))
 	if kind == "player":
 		draw_colored_polygon(PackedVector2Array([Vector2(-12, top - 4), Vector2(12, top - 4), Vector2(0, top + 12)]), D.C_YELLOW)
+
+
+func _trolley(o: Vector2) -> void:
+	var w := 70.0
+	var x0 := o.x - w / 2
+	var ln := D.C_LINE
+	draw_line(Vector2(x0, -96), Vector2(x0, -8), Color("8a9098"), 4)
+	draw_line(Vector2(x0 + w, -96), Vector2(x0 + w, -8), Color("8a9098"), 4)
+	for k in 3:
+		var y := -96.0 + k * 40
+		draw_rect(Rect2(x0 - 2, y, w + 4, 6), Color("c9ced3"))
+		draw_line(Vector2(x0 - 2, y), Vector2(x0 + w + 2, y), ln, 2)
+		for n in 3:
+			var c: Color = [Color("fff"), Color("e9b26a"), Color("f3a9a0"), Color("9fd08a")][(k + n) % 4]
+			draw_rect(Rect2(x0 + 6 + n * 21, y - 14, 14, 14), c)
+			draw_rect(Rect2(x0 + 6 + n * 21, y - 14, 14, 14), ln, false, 1.5)
+	var hx := x0 if facing > 0 else x0 + w
+	draw_line(Vector2(hx, -96), Vector2(hx - 14 * facing, -110), Color("8a9098"), 4)
+	draw_circle(Vector2(x0 + 8, -4), 6, Color("3a3a40"))
+	draw_circle(Vector2(x0 + w - 8, -4), 6, Color("3a3a40"))
 
 
 ## Kotak sentuh (koordinat lokal).
 func hit(p: Vector2) -> bool:
 	var lp := p - global_position
 	if pose == "lie":
-		return Rect2(-90, -70, 180, 80).has_point(lp)
-	return Rect2(-46, -190 * K, 92, 190 * K).has_point(lp)
+		return Rect2(-90, -60, 180, 70).has_point(lp)
+	if pose == "sit":
+		return Rect2(-30, -112 * K, 80, 150 * K).has_point(Vector2(lp.x * facing, lp.y))
+	return Rect2(-32, -186 * K, 64, 190 * K).has_point(lp)
 
 
 func hit_bubble(p: Vector2) -> bool:
 	if bubble == "" and not alert:
 		return false
-	var top := -200.0 * K if pose != "lie" else -80.0
-	if pose == "sit": top = -205.0 * K
-	return (p - global_position - Vector2(0, top - 46)).length() < 56
+	return (p - global_position - Vector2(10 * facing, _top() - 38)).length() < 50

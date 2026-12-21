@@ -33,12 +33,13 @@ char_sheet(["pemain","kru_"],"Cozy Train - Sheet Pose Pemain & Kru","Sheet Pose 
 char_sheet(["pengacau_"],"Cozy Train - Sheet Pose Pengacau","Sheet Pose Pengacau.png")
 char_sheet(["penumpang_"],"Cozy Train - Sheet Pose Penumpang","Sheet Pose Penumpang.png")
 # gerbong
-ws=idx["wagons"]; cols=3; tw=620
+ws=idx["wagons"]; cols=3; tw=640
 crops=[]
 for w in ws:
     s=Image.open(f"{src}/wagons/{w['file']}.png").convert("RGB")
-    cw_=760 if w["file"].startswith("00") else 1040
-    z=min(1920/(cw_+140),1.62); half=int(cw_*z/2)+12
+    f=w["file"]; cargo=any(f.endswith(x) for x in ["bagasi","barang","tangki","datar","tertutup","terbuka","pendingin","petikemas","kendaraan","pos","pembangkit","inspeksi","perawatan","derek","penolong","ternak","kayu","batubara","semen","mineral","kimia","militer"])
+    cw_=600 if f.startswith("00") else (1040 if cargo else 1440)
+    z=min(1920/(cw_+140),1.3); half=min(960,int(cw_*z/2)+12)
     s=s.crop((960-half,20,960+half,1060))
     s.save(f"{out}/gerbong/{w['file']}.png") if os.path.isdir(f"{out}/gerbong") else None
     sc=tw/s.width; crops.append((w["name"],s.resize((tw,int(s.height*sc)),Image.LANCZOS)))

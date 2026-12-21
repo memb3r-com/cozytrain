@@ -126,78 +126,87 @@ func btn(t: String, c: Color, cb: Callable, disabled := false, size := 28) -> Bu
 
 
 # ---------------------------------------------------------------- HUD atas
+func _sep() -> Control:
+	var c := ColorRect.new()
+	c.color = Color("d9c4a4")
+	c.custom_minimum_size = Vector2(3, 46)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return c
+
+
 func _build_top() -> void:
-	var left := HBoxContainer.new()
-	left.position = Vector2(24, 18)
-	left.add_theme_constant_override("separation", 14)
-	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(left)
+	# kiri: rating | level + XP
 	var pr := pill()
+	pr.position = Vector2(24, 18)
+	root.add_child(pr)
 	var hb := HBoxContainer.new()
-	hb.add_theme_constant_override("separation", 8)
+	hb.add_theme_constant_override("separation", 14)
+	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pr.add_child(hb)
 	hb.add_child(icon_rect("star", 54))
 	lb_rating = lbl("4.0", 44)
 	hb.add_child(lb_rating)
-	pr.add_child(hb)
-	left.add_child(pr)
-	var pl := pill()
+	hb.add_child(_sep())
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 2)
-	lb_lv = lbl("Lv. 1", 36)
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lb_lv = lbl("Lv. 1", 34)
 	vb.add_child(lb_lv)
 	bar_xp = ProgressBar.new()
-	bar_xp.custom_minimum_size = Vector2(150, 16)
+	bar_xp.custom_minimum_size = Vector2(160, 14)
 	bar_xp.show_percentage = false
 	var bg := sb(Color("e8dcc6"), 8, 2, false)
 	bg.content_margin_top = 0
 	bg.content_margin_bottom = 0
 	bar_xp.add_theme_stylebox_override("background", bg)
-	var fl := sb(Color("e0614a"), 8, 0, false)
-	bar_xp.add_theme_stylebox_override("fill", fl)
+	bar_xp.add_theme_stylebox_override("fill", sb(Color("e0614a"), 8, 0, false))
 	bar_xp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(bar_xp)
-	pl.add_child(vb)
-	left.add_child(pl)
-
-	# tengah
+	hb.add_child(vb)
+	# tengah: jam + rute, lalu dua baris pesan
 	var mid := VBoxContainer.new()
 	mid.anchor_left = 0.5
 	mid.anchor_right = 0.5
-	mid.offset_left = -440
-	mid.offset_right = 440
+	mid.offset_left = -480
+	mid.offset_right = 480
 	mid.offset_top = 16
-	mid.alignment = BoxContainer.ALIGNMENT_BEGIN
-	mid.add_theme_constant_override("separation", 8)
+	mid.add_theme_constant_override("separation", 10)
 	mid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(mid)
+	var trow := HBoxContainer.new()
+	trow.alignment = BoxContainer.ALIGNMENT_CENTER
+	trow.add_theme_constant_override("separation", 10)
+	trow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.add_child(trow)
+	btn_speed = btn("1x", D.C_YELLOW, func(): _cycle_speed(), false, 26)
+	btn_speed.custom_minimum_size = Vector2(70, 60)
+	trow.add_child(btn_speed)
 	var pt := pill()
-	pt.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var th := HBoxContainer.new()
 	th.add_theme_constant_override("separation", 10)
+	th.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ic_time = icon_rect("sun", 46)
 	th.add_child(ic_time)
 	lb_time = lbl("07:00 - Sunshine Route", 36)
 	th.add_child(lb_time)
 	pt.add_child(th)
-	mid.add_child(pt)
-	var ps := pill(D.C_CREAM2)
-	ps.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	lb_status = lbl("", 26, D.C_TEXT, true)
-	ps.add_child(lb_status)
-	mid.add_child(ps)
+	trow.add_child(pt)
 	pill_banner = pill(Color("fffaf0"))
 	pill_banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	lb_banner = lbl("", 26, D.C_TEXT, true)
-	lb_banner.autowrap_mode = TextServer.AUTOWRAP_OFF
+	lb_banner = lbl("", 28, D.C_TEXT, true)
 	pill_banner.add_child(lb_banner)
 	mid.add_child(pill_banner)
 	pill_banner.modulate.a = 0
-
-	# kanan
+	var ps := pill(Color("f8e9c6"))
+	ps.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	lb_status = lbl("", 28, D.C_TEXT, true)
+	ps.add_child(lb_status)
+	mid.add_child(ps)
+	# kanan: uang | diamond, strip rute, pengaturan
 	var right := HBoxContainer.new()
 	right.anchor_left = 1
 	right.anchor_right = 1
-	right.offset_left = -720
+	right.offset_left = -900
 	right.offset_right = -24
 	right.offset_top = 18
 	right.alignment = BoxContainer.ALIGNMENT_END
@@ -206,30 +215,31 @@ func _build_top() -> void:
 	root.add_child(right)
 	var pm := pill()
 	var mh := HBoxContainer.new()
+	mh.add_theme_constant_override("separation", 10)
+	mh.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mh.add_child(icon_rect("coin", 48))
-	lb_money = lbl("0", 38)
+	lb_money = lbl("0", 36)
 	mh.add_child(lb_money)
+	mh.add_child(_sep())
+	mh.add_child(icon_rect("dia", 44))
+	lb_dia = lbl("0", 36)
+	mh.add_child(lb_dia)
 	pm.add_child(mh)
 	right.add_child(pm)
-	var pd := pill()
-	var dh := HBoxContainer.new()
-	dh.add_child(icon_rect("dia", 46))
-	lb_dia = lbl("0", 38)
-	dh.add_child(lb_dia)
-	pd.add_child(dh)
-	right.add_child(pd)
-	btn_speed = btn("x1", D.C_CREAM, func(): _cycle_speed(), false, 32)
-	right.add_child(btn_speed)
 	var gear := btn("", D.C_CREAM, func(): open_sheet("settings"))
 	gear.icon = Spr.icon("gear", 46)
 	right.add_child(gear)
-	# strip rute di bawah uang
 	var rp := pill()
-	rp.position = Vector2(24, 116)
+	rp.anchor_left = 1
+	rp.anchor_right = 1
+	rp.offset_left = -560
+	rp.offset_right = -24
+	rp.offset_top = 112
 	root.add_child(rp)
 	route_box = HBoxContainer.new()
 	route_box.add_theme_constant_override("separation", 6)
 	route_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	route_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rp.add_child(route_box)
 
 
@@ -239,7 +249,7 @@ func _cycle_speed() -> void:
 
 
 func refresh_speed() -> void:
-	btn_speed.text = "x%d" % int(g.speed)
+	btn_speed.text = "%dx" % int(g.speed)
 
 
 # ---------------------------------------------------------------- tombol bawah
@@ -262,7 +272,7 @@ func _build_nav() -> void:
 		var id: String = it[0]
 		var b := btn(it[1], it[2], func(): _nav(id), false, 34)
 		b.icon = Spr.icon(id if id != "clean" else "broom", 64)
-		b.custom_minimum_size = Vector2(320, 112)
+		b.custom_minimum_size = Vector2(300, 104)
 		b.add_theme_constant_override("h_separation", 12)
 		b.expand_icon = false
 		hb.add_child(b)
@@ -618,7 +628,7 @@ func _wagon_row(list: VBoxContainer, i: int) -> void:
 			right.append(lbl("Level maks", 22))
 	right.append(btn("Lihat", D.C_BLUE, func():
 		close_sheet()
-		g.cam.position.x = Train.car_x(i + 1) + D.CAR_W / 2
+		g.cam.position.x = Train.car_x(i + 1) + Train.car_w(i + 1) / 2
 		g._clamp_cam(), false, 22))
 	right.append(btn("Jual", D.C_PINK, func():
 		g.sell_wagon(i)

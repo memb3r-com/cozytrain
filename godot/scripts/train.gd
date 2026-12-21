@@ -1,8 +1,13 @@
 class_name Train
 extends Node2D
-## Menggambar kereta tampak samping (potongan/cutaway): lokomotif di kiri, gerbong berjejer ke kanan.
-## Tiga lapis memakai skrip yang sama: "back" (dinding, jendela, kursi), "mid" (sandaran tangan, meja),
-## "front" (bingkai, roda, sorotan saat menyeret penumpang).
+## Kereta tampak samping-3/4 (potongan/cutaway) seperti ilustrasi acuan: lokomotif di kiri,
+## gerbong berjejer ke kanan. Gerbong penumpang: dinding krem, jendela bertirai, rak koper,
+## bangku booth berhadapan dengan meja, lorong lantai kayu lebar di depan.
+## Tiga lapis memakai skrip yang sama: "back" (dinding, bangku, meja), "mid" (barang di depan
+## penumpang duduk), "front" (bingkai badan, kolong, roda, sorotan saat menyeret penumpang).
+
+static var ws: Array = []                 # = game.S.wagons (diisi game.gd)
+const MASINIS := Vector2(300, 640)        # pinggul masinis di kabin
 
 var g                      # game.gd
 var layer := "back"
@@ -11,14 +16,21 @@ var focus := -1            # gerbong yang sedang dibuka panelnya
 
 
 # ================================================================ geometri (dipakai game.gd juga)
+static func car_w(i: int) -> float:
+	if i == 0:
+		return D.LOCO_W
+	if i - 1 < ws.size() and D.WAGONS[ws[i - 1].type].kind == "cargo":
+		return D.CARGO_W
+	return D.CAR_W
+
+
 static func car_x(i: int) -> float:
 	if i == 0:
 		return 0.0
-	return D.LOCO_W + D.GAP + float(i - 1) * (D.CAR_W + D.GAP)
-
-
-static func car_w(i: int) -> float:
-	return D.LOCO_W if i == 0 else D.CAR_W
+	var x := D.LOCO_W + D.GAP
+	for k in range(1, i):
+		x += car_w(k) + D.GAP
+	return x
 
 
 static func train_len(n_wagons: int) -> float:
@@ -29,48 +41,52 @@ static func kind_of(w: Dictionary) -> String:
 	return D.WAGONS[w.type].kind
 
 
-## Daftar kursi gerbong: {pos (pinggul/kasur), fx (x lantai), lie, dir}
+## Lebar satu "bay" booth (bangku-meja-bangku) di gerbong penumpang.
+static func _bays(w: Dictionary) -> int:
+	var n: int = D.tier_info(w).seats
+	return n / 2
+
+
+## Daftar kursi: {pos (pinggul / kasur), fx (x lantai), lie, dir, pref}
 static func seats(i: int, w: Dictionary) -> Array:
 	var out := []
 	var x0 := car_x(i)
 	var k := kind_of(w)
+	var inner := car_w(i) - 2 * D.DOOR
+	if w.type == "sleeper":
+		var bw := inner / 3.0
+		for b in 3:
+			var cx := x0 + D.DOOR + bw * (b + 0.5)
+			out.append({"pos": Vector2(cx, 656), "fx": cx, "lie": true, "dir": 1, "pref": true})
+			out.append({"pos": Vector2(cx, 512), "fx": cx, "lie": true, "dir": 1, "pref": false})
+		return out
 	if k == "seat" or k == "special":
-		var n: int = D.tier_info(w).seats
-		if w.type == "sleeper":
-			var bw := (D.CAR_W - 2 * D.DOOR) / 2.0
-			for b in 2:
-				var cx := x0 + D.DOOR + bw * (b + 0.5)
-				out.append({"pos": Vector2(cx, 742), "fx": cx, "lie": true, "dir": 1})
-				out.append({"pos": Vector2(cx, 588), "fx": cx, "lie": true, "dir": 1})
-			return out
-		var bays := n / 2
-		var bw2 := (D.CAR_W - 2 * D.DOOR) / float(bays)
+		var bays := _bays(w)
+		var bw2 := inner / float(bays)
 		for b in bays:
 			var bx := x0 + D.DOOR + bw2 * b
-			var a := bx + bw2 * 0.27
-			var c := bx + bw2 * 0.73
-			if w.type == "panoramic" or w.get("tier", "") == "eksekutif" or w.get("tier", "") == "luxury":
-				a = bx + bw2 * 0.3
-				c = bx + bw2 * 0.7
-			out.append({"pos": Vector2(a, D.SEAT_Y), "fx": a, "lie": false, "dir": 1})
-			out.append({"pos": Vector2(c, D.SEAT_Y), "fx": c, "lie": false, "dir": -1})
+			var a := bx + bw2 * 0.17
+			var c := bx + bw2 * 0.83
+			out.append({"pos": Vector2(a, D.SEAT_Y), "fx": a + 30, "lie": false, "dir": 1, "pref": b % 2 == 0 or bays <= 4})
+			out.append({"pos": Vector2(c, D.SEAT_Y), "fx": c - 30, "lie": false, "dir": -1, "pref": b % 2 == 1 or bays <= 4})
 	elif k == "makan":
-		for t in 2:
-			var tx := x0 + 470 + t * 290
-			out.append({"pos": Vector2(tx - 70, D.SEAT_Y), "fx": tx - 70, "lie": false, "dir": 1})
-			out.append({"pos": Vector2(tx + 70, D.SEAT_Y), "fx": tx + 70, "lie": false, "dir": -1})
+		var bw3 := (car_w(i) - D.DOOR * 2 - 380) / 3.0
+		for t in 3:
+			var bx2 := x0 + D.DOOR + 380 + bw3 * t
+			out.append({"pos": Vector2(bx2 + bw3 * 0.17, D.SEAT_Y), "fx": bx2 + bw3 * 0.17 + 30, "lie": false, "dir": 1, "pref": true})
+			out.append({"pos": Vector2(bx2 + bw3 * 0.83, D.SEAT_Y), "fx": bx2 + bw3 * 0.83 - 30, "lie": false, "dir": -1, "pref": true})
 	return out
 
 
 static func post_x(i: int, kind: String) -> float:
 	var x0 := car_x(i)
 	if kind == "makan":
-		return x0 + D.DOOR + 150
+		return x0 + D.DOOR + 200
 	if kind == "restorasi":
-		return x0 + 360
+		return x0 + 500
 	if kind == "loco":
-		return 250.0
-	return x0 + D.CAR_W * 0.5
+		return 300.0
+	return x0 + car_w(i) * 0.5
 
 
 # ================================================================ menggambar
@@ -81,10 +97,10 @@ func _process(_dt: float) -> void:
 func _draw() -> void:
 	if g == null:
 		return
-	var ws: Array = g.S.wagons
+	var wl: Array = g.S.wagons
 	var cam_l: float = g.view_l - 200
 	var cam_r: float = g.view_r + 200
-	for i in ws.size() + 1:
+	for i in wl.size() + 1:
 		var x0 := car_x(i)
 		if x0 > cam_r or x0 + car_w(i) < cam_l:
 			continue
@@ -93,7 +109,7 @@ func _draw() -> void:
 				"back": _loco_back()
 				"front": _loco_front()
 			continue
-		var w: Dictionary = ws[i - 1]
+		var w: Dictionary = wl[i - 1]
 		match layer:
 			"back": _car_back(i, w)
 			"mid": _car_mid(i, w)
@@ -111,77 +127,117 @@ func _rr(r: Rect2, c: Color, rad := 18.0, outline := Color(0, 0, 0, 0), ow := 4.
 	draw_style_box(sb, r)
 
 
+func _rr4(r: Rect2, c: Color, tl: int, tr: int, br: int, bl: int, outline := Color(0, 0, 0, 0), ow := 4) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = c
+	sb.corner_radius_top_left = tl
+	sb.corner_radius_top_right = tr
+	sb.corner_radius_bottom_right = br
+	sb.corner_radius_bottom_left = bl
+	if outline.a > 0:
+		sb.border_color = outline
+		sb.set_border_width_all(ow)
+	sb.anti_aliasing = true
+	draw_style_box(sb, r)
+
+
 func _seed(i: int, k: int) -> float:
 	return fposmod(sin(float(i * 97 + k * 13) * 12.9898) * 43758.5453, 1.0)
 
 
+const SILVER := Color("dfe3e8")
+const SILVER_D := Color("b9c0c8")
+const WALL := Color("f5e8cf")
+const WOOD := Color("b9835a")
+const WOOD_D := Color("8f5f3c")
+const FLOOR := Color("d4a06a")
+const CURTAIN := Color("b97f5a")
+
+
 # ---------------------------------------------------------------- lokomotif
-func _loco_body_pts() -> PackedVector2Array:
-	var p := PackedVector2Array()
+func _loco_body() -> PackedVector2Array:
 	var W := D.LOCO_W
-	p.append(Vector2(W, D.CAR_TOP + 30))
+	var p := PackedVector2Array()
+	p.append(Vector2(W, D.CAR_TOP))
 	p.append(Vector2(W, D.CAR_BOT))
-	p.append(Vector2(40, D.CAR_BOT))
-	# hidung membulat ke kiri
-	for t in range(0, 11):
-		var a := float(t) / 10.0
-		var y := lerpf(D.CAR_BOT, D.CAR_TOP + 60, a)
-		var x := 40.0 - sin(a * PI) * 30.0 + a * a * 140.0
-		p.append(Vector2(x, y))
-	p.append(Vector2(260, D.CAR_TOP))
-	p.append(Vector2(W - 30, D.CAR_TOP))
+	p.append(Vector2(70, D.CAR_BOT))
+	p.append(Vector2(30, D.CAR_BOT - 40))
+	for t in range(0, 13):
+		var a := float(t) / 12.0
+		p.append(Vector2(lerpf(18, 250, a * a), lerpf(D.CAR_BOT - 120, D.CAR_TOP + 4, a)))
 	return p
 
 
 func _loco_back() -> void:
 	var W := D.LOCO_W
-	draw_colored_polygon(_loco_body_pts(), Color("dfe3e7"))
-	# kaca depan (dibiarkan bening → langit terlihat)
-	var wind := PackedVector2Array([Vector2(70, 560), Vector2(150, 360), Vector2(300, 346), Vector2(300, 560)])
-	var inner := PackedVector2Array([Vector2(300, 330), Vector2(W - 24, 330), Vector2(W - 24, 772), Vector2(60, 772), Vector2(60, 560), Vector2(300, 560)])
-	draw_colored_polygon(inner, Color("efe3cc"))
-	draw_colored_polygon(PackedVector2Array([Vector2(52, 772), Vector2(52, 560), Vector2(300, 560), Vector2(300, 772)]), Color("e6d6b8"))
-	draw_colored_polygon(wind, Color(0.8, 0.92, 1.0, 0.18))
-	draw_polyline(PackedVector2Array([wind[0], wind[1], wind[2], wind[3], wind[0]]), D.C_LINE, 5, true)
-	# panel kendali
-	_rr(Rect2(78, 600, 150, 120), Color("3d4652"), 14, D.C_LINE)
+	var cutter := PackedVector2Array([Vector2(-60, 300), Vector2(120, 300), Vector2(150, 372), Vector2(330, 360), Vector2(330, 520), Vector2(180, 560), Vector2(66, 560), Vector2(-60, 560)])
+	for poly in Geometry2D.clip_polygons(_loco_body(), cutter):
+		if not Geometry2D.is_polygon_clockwise(poly) or true:
+			draw_colored_polygon(poly, SILVER)
+	# interior kabin
+	var cab := PackedVector2Array([Vector2(330, 360), Vector2(W - 20, 340), Vector2(W - 20, D.FLOOR_Y + 20), Vector2(70, D.FLOOR_Y + 20), Vector2(60, 600), Vector2(66, 560), Vector2(180, 560), Vector2(330, 520)])
+	draw_colored_polygon(cab, Color("e8e2d6"))
+	draw_rect(Rect2(60, D.WALL_BOT, W - 80, D.FLOOR_Y + 20 - D.WALL_BOT), Color("9aa0a8"))
+	for n in 6:
+		draw_line(Vector2(60, D.WALL_BOT + 12 + n * 14), Vector2(W - 20, D.WALL_BOT + 12 + n * 14), Color("8a9098"), 2)
+	# kaca depan besar (bening → langit terlihat)
+	var wind := PackedVector2Array([Vector2(66, 560), Vector2(150, 372), Vector2(330, 360), Vector2(330, 520), Vector2(180, 560)])
+	draw_colored_polygon(wind, Color(0.82, 0.93, 1.0, 0.16))
+	var wl := wind
+	wl.append(wind[0])
+	draw_polyline(wl, D.C_LINE, 5, true)
+	_rr(Rect2(250, 340, 60, 26), Color("4a4f58"), 6, D.C_LINE, 3)
+	# panel kendali + layar
+	draw_colored_polygon(PackedVector2Array([Vector2(70, 600), Vector2(190, 570), Vector2(230, 590), Vector2(230, 700), Vector2(70, 700)]), Color("3d4652"))
+	draw_polyline(PackedVector2Array([Vector2(70, 600), Vector2(190, 570), Vector2(230, 590), Vector2(230, 700), Vector2(70, 700), Vector2(70, 600)]), D.C_LINE, 3, true)
+	_rr(Rect2(100, 590, 46, 30), Color("7fc3a6"), 5, D.C_LINE, 2)
+	_rr(Rect2(152, 584, 40, 28), Color("7fb6d9"), 5, D.C_LINE, 2)
 	for k in 6:
-		var c: Color = [Color("9fd08a"), Color("f6d36b"), Color("e0614a")][k % 3]
-		draw_circle(Vector2(100 + (k % 3) * 40, 630 + (k / 3) * 30), 8, c)
-	_rr(Rect2(150, 572, 70, 36), Color("7fb6d9"), 8, D.C_LINE, 3)
+		draw_circle(Vector2(100 + (k % 3) * 22, 640 + (k / 3) * 20), 6, [Color("9fd08a"), Color("f6d36b"), Color("e0614a")][k % 3])
+	# tuas
+	draw_line(Vector2(180, 640), Vector2(196, 612), Color("2a2a30"), 5)
+	draw_circle(Vector2(196, 612), 6, D.C_RED)
 	# kursi masinis
-	_rr(Rect2(222, 610, 70, 100), Color("2f4a7a"), 16, D.C_LINE)
-	_rr(Rect2(214, 700, 86, 22), Color("3c5a8a"), 10, D.C_LINE, 3)
-	# ruang mesin
-	_rr(Rect2(340, 380, 160, 360), Color("9aa4ad"), 12, D.C_LINE)
-	_rr(Rect2(520, 420, 200, 320), Color("8a949d"), 12, D.C_LINE)
-	for k in 4:
-		draw_circle(Vector2(380 + k * 0, 420 + k * 70), 0, Color.WHITE)
-	for k in 3:
-		draw_circle(Vector2(420, 430 + k * 90), 22, Color("f4f4f4"))
-		draw_arc(Vector2(420, 430 + k * 90), 22, 0, TAU, 24, D.C_LINE, 3, true)
-		var ang := -PI * 0.75 + sin(Time.get_ticks_msec() / 700.0 + k) * 0.6
-		draw_line(Vector2(420, 430 + k * 90), Vector2(420, 430 + k * 90) + Vector2.from_angle(ang) * 16, D.C_RED, 3)
-	for k in 5:
-		draw_line(Vector2(540, 450 + k * 55), Vector2(700, 450 + k * 55), Color("6e7880"), 6)
-	draw_rect(Rect2(52, 740, W - 76, 40), Color("b8865a"))
+	var m := MASINIS
+	_rr(Rect2(m.x - 10, m.y - 88, 40, 94), Color("3a3f48"), 14, D.C_LINE, 3)
+	_rr(Rect2(m.x - 24, m.y - 6, 64, 18), Color("4a505a"), 8, D.C_LINE, 3)
+	draw_line(Vector2(m.x + 10, m.y + 12), Vector2(m.x + 10, D.FLOOR_Y), Color("6e747c"), 6)
+	_rr(Rect2(m.x - 20, D.FLOOR_Y - 6, 60, 10), Color("6e747c"), 4)
+	# sekat belakang kabin: pintu, foto, tanaman
+	_rr(Rect2(W - 140, 400, 96, 270), Color("c9a074"), 8, D.C_LINE, 4)
+	_rr(Rect2(W - 122, 422, 60, 90), Color(0.82, 0.93, 1, 0.5), 6, D.C_LINE, 3)
+	draw_circle(Vector2(W - 60, 560), 5, Color("e7c25a"))
+	_rr(Rect2(400, 430, 60, 46), Color("f6e6c4"), 4, WOOD_D, 4)
+	_plant(Vector2(W - 170, D.FLOOR_Y + 6), 1.0)
+	_plant(Vector2(W - 210, D.FLOOR_Y + 10), 0.7)
 
 
 func _loco_front() -> void:
 	var W := D.LOCO_W
-	var pts := _loco_body_pts()
+	var pts := _loco_body()
 	pts.append(pts[0])
+	# hidung merah bawah
+	draw_colored_polygon(PackedVector2Array([Vector2(20, D.CAR_BOT - 120), Vector2(40, D.CAR_BOT - 60), Vector2(70, D.CAR_BOT), Vector2(30, D.CAR_BOT - 40), Vector2(18, D.CAR_BOT - 100)]), Color("d0574a"))
+	draw_colored_polygon(PackedVector2Array([Vector2(30, D.CAR_BOT - 40), Vector2(70, D.CAR_BOT), Vector2(W, D.CAR_BOT), Vector2(W, D.CAR_BOT + 20), Vector2(60, D.CAR_BOT + 20), Vector2(20, D.CAR_BOT - 10)]), Color("d0574a"))
 	draw_polyline(pts, D.C_LINE, 7, true)
-	# rok bawah merah & lampu
-	draw_colored_polygon(PackedVector2Array([Vector2(40, 780), Vector2(W, 780), Vector2(W, 830), Vector2(70, 830), Vector2(30, 800)]), Color("d0574a"))
-	draw_polyline(PackedVector2Array([Vector2(40, 780), Vector2(W, 780), Vector2(W, 830), Vector2(70, 830), Vector2(30, 800), Vector2(40, 780)]), D.C_LINE, 5, true)
-	draw_circle(Vector2(44, 700), 16, Color("fff4b0"))
-	draw_arc(Vector2(44, 700), 16, 0, TAU, 24, D.C_LINE, 4, true)
-	_rr(Rect2(150, D.CAR_TOP - 22, 120, 26), Color("c0c6cc"), 10, D.C_LINE, 4)
+	draw_line(Vector2(60, D.FLOOR_Y + 22), Vector2(W, D.FLOOR_Y + 22), D.C_LINE, 4)
+	draw_circle(Vector2(36, D.CAR_BOT - 70), 14, Color("fff4b0"))
+	draw_arc(Vector2(36, D.CAR_BOT - 70), 14, 0, TAU, 24, D.C_LINE, 4, true)
+	_rr(Rect2(150, D.CAR_TOP - 20, 110, 24), SILVER_D, 10, D.C_LINE, 4)
+	_rr(Rect2(330, D.CAR_TOP - 16, 70, 18), SILVER_D, 8, D.C_LINE, 3)
+	_under(0.0, W)
 	_wheels(0.0, W)
 
 
-# ---------------------------------------------------------------- gerbong
+func _plant(p: Vector2, s: float) -> void:
+	for k in 5:
+		var a := -PI / 2 + (k - 2) * 0.45
+		var tip := p + Vector2(0, -34 * s) + Vector2.from_angle(a) * 34 * s
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-4 * s, -30 * s), tip, p + Vector2(4 * s, -30 * s)]), Color("6a9a5a"))
+	_rr(Rect2(p.x - 16 * s, p.y - 32 * s, 32 * s, 32 * s), Color("c9764a"), 6, D.C_LINE, 3)
+
+
+# ---------------------------------------------------------------- gerbong penumpang & layanan
 func _livery(w: Dictionary) -> Color:
 	var k := kind_of(w)
 	if k == "cargo":
@@ -193,178 +249,295 @@ func _livery(w: Dictionary) -> Color:
 	return Color("c98f5e") if k == "makan" else Color("b9835a")
 
 
-func _car_back(i: int, w: Dictionary) -> void:
-	var x0 := car_x(i)
-	var W := D.CAR_W
-	var k := kind_of(w)
-	if k == "cargo":
-		_cargo_back(i, w)
-		return
-	var top := D.CAR_TOP
-	_rr(Rect2(x0, top, W, D.CAR_BOT - top), Color("dfe3e7"), 34)
-	var wall := Color("f3dfbf")
-	var tier: String = w.get("tier", "")
-	if tier == "luxury": wall = Color("f2d9b0")
-	elif tier == "eksekutif": wall = Color("efd8bd")
-	if w.type == "sleeper": wall = Color("e9def0")
-	var wy0 := 410.0
-	var wy1 := 560.0
-	if w.type == "panoramic":
-		wy0 = 340.0
-		wy1 = 590.0
-	if w.type == "wisata":
-		wy0 = 380.0
-		wy1 = 580.0
-	var ix0 := x0 + 18
-	var ix1 := x0 + W - 18
-	var it := top + 18
-	var nwin := 5 if w.type != "panoramic" else 4
-	var span := (ix1 - ix0) / float(nwin)
-	var ww := span * (0.66 if w.type != "panoramic" else 0.86)
-	# dinding atas, bawah & pilar → kaca dibiarkan tembus
-	if w.type == "panoramic":
-		draw_rect(Rect2(ix0, it, ix1 - ix0, 6), wall)
-		for k2 in 9:
-			draw_line(Vector2(ix0 + (ix1 - ix0) * k2 / 8.0, it), Vector2(ix0 + (ix1 - ix0) * k2 / 8.0, wy0), Color("c9ced3"), 5)
-		draw_rect(Rect2(ix0, it, ix1 - ix0, wy0 - it), Color(0.8, 0.92, 1, 0.12))
-	else:
-		draw_rect(Rect2(ix0, it, ix1 - ix0, wy0 - it), wall)
-	draw_rect(Rect2(ix0, wy1, ix1 - ix0, D.FLOOR_Y - wy1), wall.darkened(0.04))
-	for n in nwin + 1:
-		var px := ix0 + span * n
-		var pl := px - (span - ww) * 0.5
-		var pr := px + (span - ww) * 0.5
-		draw_rect(Rect2(clampf(pl, ix0, ix1), wy0, clampf(pr, ix0, ix1) - clampf(pl, ix0, ix1), wy1 - wy0), wall)
-	# kaca & bingkai & tirai
-	for n in nwin:
-		var cx := ix0 + span * (n + 0.5)
-		var r := Rect2(cx - ww / 2, wy0, ww, wy1 - wy0)
-		draw_rect(r, Color(0.82, 0.93, 1.0, 0.14))
-		_rr(r, Color(0, 0, 0, 0), 16, Color("b08a64"), 7)
-		if w.type != "panoramic":
-			var cc := Color("d98a7a") if tier != "luxury" else Color("b0485a")
-			if w.type == "sleeper": cc = Color("9a7ab8")
-			draw_colored_polygon(PackedVector2Array([r.position + Vector2(-4, -6), r.position + Vector2(26, -6), r.position + Vector2(10, r.size.y * 0.75), r.position + Vector2(-4, r.size.y * 0.8)]), cc)
-			var rp := r.position + Vector2(r.size.x, 0)
-			draw_colored_polygon(PackedVector2Array([rp + Vector2(4, -6), rp + Vector2(-26, -6), rp + Vector2(-10, r.size.y * 0.75), rp + Vector2(4, r.size.y * 0.8)]), cc)
-			draw_rect(Rect2(r.position.x - 10, wy0 - 14, r.size.x + 20, 8), Color("b08a64"))
-	# rak bagasi + koper hiasan
-	if k == "seat" or w.type == "wisata":
-		draw_rect(Rect2(ix0 + 30, wy0 - 46, ix1 - ix0 - 60, 6), Color("9a7a5a"))
-		for b in 7:
-			if _seed(i, b) < 0.55:
-				var bx := ix0 + 60 + b * 130 + _seed(i, b + 30) * 40
-				var bc: Color = Color(D.BAGS[int(_seed(i, b + 7) * D.BAGS.size()) % D.BAGS.size()])
-				_rr(Rect2(bx, wy0 - 86, 56 + _seed(i, b + 3) * 20, 40), bc, 10, D.C_LINE, 3)
-	# lampu plafon
-	for n in 3:
-		var lx := x0 + W * (n + 1) / 4.0
-		_rr(Rect2(lx - 34, it + 2, 68, 14), Color("fff6d8"), 7, D.C_LINE, 3)
-	# hiasan khusus
-	if w.type == "wisata":
-		for b in 12:
-			var bx2 := ix0 + 20 + b * 80
-			draw_colored_polygon(PackedVector2Array([Vector2(bx2, it + 30), Vector2(bx2 + 40, it + 30), Vector2(bx2 + 20, it + 60)]), [D.C_RED, D.C_YELLOW, D.C_GREEN, D.C_BLUE][b % 4])
-	if tier == "luxury":
-		for n in 2:
-			var cx2 := x0 + W * (n + 1) / 3.0
-			draw_circle(Vector2(cx2, it + 50), 22, Color("f6d36b"))
-			draw_arc(Vector2(cx2, it + 50), 22, 0, TAU, 24, D.C_LINE, 3, true)
-	# lantai kayu
-	draw_rect(Rect2(x0 + 18, D.FLOOR_Y - 30, W - 36, 48), Color("c9925f"))
-	for n in 14:
-		draw_line(Vector2(x0 + 18 + n * 74, D.FLOOR_Y - 30), Vector2(x0 + 6 + n * 74, D.FLOOR_Y + 18), Color("b07a4a"), 2)
-	if tier == "luxury" or tier == "eksekutif":
-		_rr(Rect2(x0 + 90, D.FLOOR_Y - 24, W - 180, 24), Color("b0485a") if tier == "luxury" else Color("6a5a9e"), 10)
-	# coretan / kerusakan
-	for d in g.damage_of(i):
-		_damage_mark(d.x, i)
-	# kursi
-	match k:
-		"makan": _dining_back(i)
-		"restorasi": _kitchen_back(i)
-		_:
-			if w.type == "sleeper":
-				_bunks_back(i)
-			else:
-				for s in seats(i, w):
-					_seat_back(s, w)
-
-
 func _seat_color(w: Dictionary) -> Color:
 	if w.type == "penumpang":
 		return Color(D.TIERS[w.get("tier", "eko")].seat)
 	if D.SPECIAL.has(w.type):
 		return Color(D.SPECIAL[w.type].seat)
-	return Color("c96a5a")
+	return Color("b8503f")
 
 
-func _seat_back(s: Dictionary, w: Dictionary) -> void:
-	var p: Vector2 = s.pos
+func _car_shell(x0: float, W: float) -> void:
+	_rr4(Rect2(x0, D.CAR_TOP, W, D.CAR_BOT - D.CAR_TOP), SILVER, 70, 70, 10, 10)
+
+
+func _car_back(i: int, w: Dictionary) -> void:
+	var k := kind_of(w)
+	if k == "cargo":
+		_cargo_back(i, w)
+		return
+	var x0 := car_x(i)
+	var W := car_w(i)
+	var tier: String = w.get("tier", "")
+	var ix0 := x0 + 26
+	var ix1 := x0 + W - 26
+	var top := D.CAR_TOP + 22
+	var wall := WALL
+	if tier == "luxury": wall = Color("f3e0bf")
+	if w.type == "sleeper": wall = Color("ece3f0")
+	var bays := _bays(w) if (k == "seat" or k == "special") else 4
+	var inner := W - 2 * D.DOOR
+	if w.type == "sleeper": bays = 3
+	var bw := inner / float(bays)
+	var wy0 := 452.0
+	var wy1 := 560.0
+	if w.type == "panoramic":
+		wy0 = 392.0
+		wy1 = 570.0
+	var wins := []
+	for b in bays:
+		var cxw := x0 + D.DOOR + bw * (b + 0.5)
+		var ww := bw * (0.62 if w.type != "panoramic" else 0.86)
+		wins.append(Rect2(cxw - ww / 2, wy0, ww, wy1 - wy0))
+	# dinding dipotong-potong supaya kaca jendela tembus ke pemandangan
+	_rr4(Rect2(ix0, top, ix1 - ix0, wy0 - top), wall, 56, 56, 0, 0)
+	draw_rect(Rect2(ix0, wy1, ix1 - ix0, D.WALL_BOT - wy1), wall)
+	var px := ix0
+	for r0 in wins:
+		draw_rect(Rect2(px, wy0 - 1, r0.position.x - px, wy1 - wy0 + 2), wall)
+		px = r0.end.x
+	draw_rect(Rect2(px, wy0 - 1, ix1 - px, wy1 - wy0 + 2), wall)
+	_rr4(Rect2(ix0, top, ix1 - ix0, 50), Color("fbf3e2") if w.type != "panoramic" else Color(0.8, 0.92, 1, 0.25), 56, 56, 0, 0)
+	draw_line(Vector2(ix0 + 20, top + 50), Vector2(ix1 - 20, top + 50), Color("e6d3b2"), 3)
+	draw_rect(Rect2(ix0, 568, ix1 - ix0, D.WALL_BOT - 568), Color("e6c9a0"))
+	draw_line(Vector2(ix0, 568), Vector2(ix1, 568), WOOD_D, 4)
+	if w.type != "panoramic":
+		draw_line(Vector2(ix0, 410), Vector2(ix1, 410), Color("d9b98c"), 4)
+	var nl := int(W / 240.0)
+	for n in nl:
+		var lx := x0 + W * (n + 0.5) / float(nl)
+		_rr(Rect2(lx - 30, top + 18, 60, 14), Color("fff3c8"), 7, D.C_LINE, 3)
+	if w.type == "panoramic":
+		for n in 10:
+			draw_line(Vector2(ix0 + 40 + (ix1 - ix0 - 80) * n / 9.0, top + 4), Vector2(ix0 + 40 + (ix1 - ix0 - 80) * n / 9.0, top + 50), SILVER_D, 4)
+	for b in bays:
+		var cx := x0 + D.DOOR + bw * (b + 0.5)
+		var r: Rect2 = wins[b]
+		_window_hole(r, wall)
+		if w.type != "panoramic":
+			_curtains(r, Color("9a7ab8") if w.type == "sleeper" else (Color("a34050") if tier == "luxury" else CURTAIN))
+		# rak koper + koper
+		if k == "seat" or k == "special":
+			if w.type != "sleeper":
+				_rack(i, b, cx, bw * 0.84)
+		# lampu dinding di antara jendela
+		if b > 0 and w.type != "panoramic":
+			_sconce(Vector2(x0 + D.DOOR + bw * b, 478))
+	# hiasan wisata & luxury
+	if w.type == "wisata":
+		for b2 in int((ix1 - ix0) / 70.0):
+			var bx := ix0 + 20 + b2 * 70
+			draw_colored_polygon(PackedVector2Array([Vector2(bx, top + 56), Vector2(bx + 34, top + 56), Vector2(bx + 17, top + 84)]), [D.C_RED, D.C_YELLOW, D.C_GREEN, D.C_BLUE][b2 % 4])
+	# pintu di kedua ujung
+	_door(x0 + 30, false)
+	_door(x0 + W - 30 - 56, true)
+	# lantai kayu (tampak 3/4)
+	var fy0 := D.WALL_BOT
+	var fy1 := D.CAR_BOT - 16
+	draw_rect(Rect2(ix0, fy0, ix1 - ix0, fy1 - fy0), FLOOR)
+	draw_rect(Rect2(ix0, fy0, ix1 - ix0, 10), FLOOR.darkened(0.15))
+	var row := 0
+	var y := fy0 + 10.0
+	while y < fy1:
+		var h := 14.0 + row * 2.0
+		draw_line(Vector2(ix0, y + h), Vector2(ix1, y + h), FLOOR.darkened(0.12), 2)
+		var off := fposmod(row * 137.0, 180.0)
+		var xx := ix0 + off
+		while xx < ix1:
+			draw_line(Vector2(xx, y), Vector2(xx, y + h), FLOOR.darkened(0.1), 2)
+			xx += 180.0
+		y += h
+		row += 1
+	if tier == "luxury" or tier == "eksekutif":
+		draw_rect(Rect2(ix0 + 60, fy0 + 20, ix1 - ix0 - 120, 54), Color("a34050") if tier == "luxury" else Color("6a5a9e"))
+		draw_rect(Rect2(ix0 + 66, fy0 + 26, ix1 - ix0 - 132, 42), Color(1, 1, 1, 0.0))
+		draw_line(Vector2(ix0 + 70, fy0 + 26), Vector2(ix1 - 70, fy0 + 26), Color(1, 0.9, 0.6, 0.6), 3)
+		draw_line(Vector2(ix0 + 70, fy0 + 68), Vector2(ix1 - 70, fy0 + 68), Color(1, 0.9, 0.6, 0.6), 3)
+	# pernak-pernik ujung: tanaman & tempat sampah & APAR
+	_plant(Vector2(x0 + 120, fy0 + 40), 0.9)
+	_rr(Rect2(x0 + W - 110, fy0 + 10, 30, 40), Color("c9ced3"), 6, D.C_LINE, 3)
+	_rr(Rect2(x0 + W - 70, 470, 16, 44), D.C_RED, 6, D.C_LINE, 3)
+	# coretan / kerusakan
+	for d in g.damage_of(i):
+		_damage_mark(d.x, i)
+	# isi gerbong
+	match k:
+		"makan": _dining_back(i, w)
+		"restorasi": _kitchen_back(i)
+		_:
+			if w.type == "sleeper":
+				_bunks_back(i)
+			else:
+				_booths(i, w)
+
+
+func _window_hole(r: Rect2, wall: Color) -> void:
+	var _u := wall
+	draw_rect(r, Color(0.86, 0.94, 1.0, 0.12))
+	_rr(r.grow(6), Color(0, 0, 0, 0), 16, Color("a87a52"), 8)
+	draw_line(r.position + Vector2(16, 14), r.position + Vector2(40, r.size.y - 20), Color(1, 1, 1, 0.35), 5)
+	draw_rect(Rect2(r.position.x - 12, r.end.y + 4, r.size.x + 24, 10), Color("a87a52"))
+
+
+func _curtains(r: Rect2, c: Color) -> void:
+	var l := r.position + Vector2(-10, -16)
+	var rr := Vector2(r.end.x + 10, r.position.y - 16)
+	draw_rect(Rect2(l.x - 6, l.y - 6, rr.x - l.x + 12, 8), WOOD_D)
+	for side in [-1, 1]:
+		var top: Vector2 = l if side == -1 else rr
+		var pts := PackedVector2Array()
+		var dx: float = 34.0 * -side
+		pts.append(top)
+		pts.append(top + Vector2(dx, 0))
+		pts.append(top + Vector2(dx * 0.35, r.size.y * 0.55))
+		pts.append(top + Vector2(dx * 0.7, r.size.y + 24))
+		pts.append(top + Vector2(-side * 4, r.size.y + 24))
+		draw_colored_polygon(pts, c)
+		var o := pts.duplicate()
+		o.append(pts[0])
+		draw_polyline(o, c.darkened(0.35), 2.5, true)
+		draw_line(top + Vector2(dx * 0.25, r.size.y * 0.55), top + Vector2(dx * 0.6, r.size.y * 0.55), Color("e7c25a"), 4)
+
+
+func _rack(i: int, b: int, cx: float, w: float) -> void:
+	var y := 432.0
+	draw_rect(Rect2(cx - w / 2, y, w, 7), Color("c9ced3"))
+	draw_line(Vector2(cx - w / 2, y), Vector2(cx + w / 2, y), Color("8a9098"), 2)
+	draw_line(Vector2(cx - w / 2 + 10, y + 7), Vector2(cx - w / 2 + 10, y + 24), Color("8a9098"), 3)
+	draw_line(Vector2(cx + w / 2 - 10, y + 7), Vector2(cx + w / 2 - 10, y + 24), Color("8a9098"), 3)
+	var x := cx - w / 2 + 12
+	var n := 0
+	while x < cx + w / 2 - 50 and n < 4:
+		var s := _seed(i, b * 7 + n)
+		var bw := 46.0 + s * 34
+		var bh := 30.0 + _seed(i, b * 11 + n) * 16
+		if s > 0.2:
+			var bc := Color(D.BAGS[int(s * 60) % D.BAGS.size()])
+			if s > 0.6: bc = Color(["c0533f", "8f5d3f", "4a7fa8", "6a8f4e", "3a3a44"][int(s * 50) % 5])
+			_rr(Rect2(x, y - bh, bw, bh), bc, 8, D.C_LINE, 3)
+			draw_line(Vector2(x + 6, y - bh * 0.55), Vector2(x + bw - 6, y - bh * 0.55), bc.darkened(0.25), 2)
+			draw_arc(Vector2(x + bw / 2, y - bh), 8, PI, TAU, 8, D.C_LINE, 3)
+		x += bw + 8
+		n += 1
+
+
+func _sconce(p: Vector2) -> void:
+	draw_line(p + Vector2(0, 10), p + Vector2(0, 26), Color("a87a52"), 4)
+	draw_colored_polygon(PackedVector2Array([p + Vector2(-10, 10), p + Vector2(10, 10), p + Vector2(6, -10), p + Vector2(-6, -10)]), Color("fff0c0"))
+	draw_polyline(PackedVector2Array([p + Vector2(-10, 10), p + Vector2(10, 10), p + Vector2(6, -10), p + Vector2(-6, -10), p + Vector2(-10, 10)]), D.C_LINE, 2.5, true)
+
+
+func _door(x: float, glass: bool) -> void:
+	var r := Rect2(x, 420, 56, D.WALL_BOT - 420)
+	_rr(r, Color("d9dde2") if glass else Color("b9835a"), 8, D.C_LINE, 3)
+	_rr(Rect2(x + 10, 438, 36, 70), Color(0.82, 0.93, 1, 0.6), 5, D.C_LINE, 2)
+	draw_circle(Vector2(x + 46, 560), 4, Color("e7c25a"))
+
+
+func _booths(i: int, w: Dictionary) -> void:
+	var ss := seats(i, w)
 	var c := _seat_color(w)
 	var tier: String = w.get("tier", "")
-	var wide := 74.0 if tier in ["luxury", "eksekutif"] else 64.0
-	var tall := 124.0 if tier in ["luxury", "eksekutif", "bisnis"] else 108.0
-	_rr(Rect2(p.x - wide / 2, p.y - tall, wide, tall + 10), c, 22, D.C_LINE, 4)
-	if tier in ["bisnis", "eksekutif", "luxury"] or w.type in ["panoramic", "wisata"]:
-		_rr(Rect2(p.x - wide / 2 + 10, p.y - tall + 8, wide - 20, 24), Color("fff4dc"), 10)
-	_rr(Rect2(p.x - wide / 2 - 4, p.y - 6, wide + 8, 26), c.darkened(0.12), 12, D.C_LINE, 4)
+	var single := tier in ["eksekutif", "luxury"]
+	for n in range(0, ss.size(), 2):
+		var a: Vector2 = ss[n].pos
+		var b: Vector2 = ss[n + 1].pos
+		# sandaran tinggi (bangku kiri menghadap kanan → sandaran di kirinya)
+		for side in [[a, -1], [b, 1]]:
+			var p: Vector2 = side[0]
+			var sd: int = side[1]
+			var bh := 118.0 if not single else 96.0
+			var bwid := 30.0 if not single else 40.0
+			var bx := p.x + sd * 18 - (0.0 if sd == 1 else bwid)
+			var back := Rect2(bx, p.y - bh, bwid, bh + 14)
+			_rr4(back, c, 16, 16, 4, 4, D.C_LINE, 3)
+			draw_rect(Rect2(bx + 5, p.y - bh + 14, bwid - 10, 4), c.lightened(0.12))
+			draw_line(Vector2(bx + bwid / 2, p.y - bh + 24), Vector2(bx + bwid / 2, p.y - 6), c.darkened(0.15), 3)
+			if single:
+				_rr(Rect2(bx + 6, p.y - bh + 8, bwid - 12, 20), Color("fff4dc"), 8)
+			# dudukan ke arah depan (di bawah paha)
+			var sx0 := minf(p.x + sd * 20, p.x - sd * 30)
+			var sx1 := maxf(p.x + sd * 20, p.x - sd * 30)
+			draw_rect(Rect2(sx0 + 2, p.y + 10, sx1 - sx0 - 4, D.WALL_BOT + 24 - p.y - 10), WOOD)
+			draw_rect(Rect2(sx0 + 2, D.WALL_BOT + 20, sx1 - sx0 - 4, 5), WOOD_D)
+			_rr(Rect2(sx0, p.y - 4, sx1 - sx0, 18), c.lightened(0.06), 8, D.C_LINE, 3)
+		# meja
+		var mx := (a.x + b.x) / 2.0
+		var tw := (b.x - a.x) * 0.5
+		_rr(Rect2(mx - tw / 2, 600, tw, 12), Color("c48e5e"), 5, D.C_LINE, 3)
+		draw_line(Vector2(mx, 612), Vector2(mx, D.WALL_BOT + 26), Color("8a8f96"), 5)
+		_rr(Rect2(mx - 22, D.WALL_BOT + 22, 44, 6), Color("8a8f96"), 3)
+		if single:
+			draw_line(Vector2(mx, 600), Vector2(mx, 572), Color("c9a14a"), 3)
+			draw_colored_polygon(PackedVector2Array([Vector2(mx - 14, 574), Vector2(mx + 14, 574), Vector2(mx + 8, 556), Vector2(mx - 8, 556)]), Color("fff0c0"))
+
+
+func _table_items(i: int, mx: float, tw: float, n: int) -> void:
+	var s := _seed(i, n)
+	_rr(Rect2(mx - tw * 0.32, 590, 12, 12), Color("fff"), 3, D.C_LINE, 2)
+	if s > 0.3:
+		draw_set_transform(Vector2(mx + tw * 0.18, 598), 0, Vector2(1, 0.35))
+		draw_circle(Vector2.ZERO, 14, Color("fff"))
+		draw_arc(Vector2.ZERO, 14, 0, TAU, 16, D.C_LINE, 3)
+		draw_set_transform(Vector2.ZERO)
+	if s > 0.55:
+		_rr(Rect2(mx - 4, 580, 9, 22), Color(0.8, 0.92, 1.0, 0.8), 3, D.C_LINE, 2)
 
 
 func _bunks_back(i: int) -> void:
 	var x0 := car_x(i)
-	var bw := (D.CAR_W - 2 * D.DOOR) / 2.0
-	for b in 2:
-		var bx := x0 + D.DOOR + bw * b + 20
-		var r := Rect2(bx, 470, bw - 40, 300)
-		_rr(Rect2(bx, 360, bw - 40, 412), Color("d8c6e6"), 18, D.C_LINE, 4)
-		for yy in [600.0, 754.0]:
-			_rr(Rect2(bx + 10, yy - 10, bw - 60, 26), Color("fff4dc"), 10, D.C_LINE, 3)
-			_rr(Rect2(bx + 20, yy - 34, 60, 26), Color("f3d6e6"), 12, D.C_LINE, 3)
-		draw_line(Vector2(bx + bw - 70, 380), Vector2(bx + bw - 70, 760), Color("9a7a5a"), 5)
+	var bw := (car_w(i) - 2 * D.DOOR) / 3.0
+	for b in 3:
+		var bx := x0 + D.DOOR + bw * b + 18
+		var r := Rect2(bx, 400, bw - 36, D.WALL_BOT + 10 - 400)
+		_rr(r, Color("d8c6e6"), 16, D.C_LINE, 4)
+		for yy in [528.0, 672.0]:
+			_rr(Rect2(bx + 8, yy - 14, bw - 52, 24), Color("fff4dc"), 10, D.C_LINE, 3)
+		draw_line(Vector2(bx + bw - 64, 412), Vector2(bx + bw - 64, D.WALL_BOT + 8), Color("9a7a5a"), 5)
 		for n in 5:
-			draw_line(Vector2(bx + bw - 82, 420 + n * 70), Vector2(bx + bw - 58, 420 + n * 70), Color("9a7a5a"), 4)
-		draw_colored_polygon(PackedVector2Array([Vector2(bx, 366), Vector2(bx + 40, 366), Vector2(bx + 14, 560), Vector2(bx, 570)]), Color("9a7ab8"))
-		var _u := r
+			draw_line(Vector2(bx + bw - 76, 440 + n * 50), Vector2(bx + bw - 52, 440 + n * 50), Color("9a7a5a"), 4)
+		_curtains(Rect2(bx + 30, 420, bw - 120, 200), Color("9a7ab8"))
 
 
-func _dining_back(i: int) -> void:
+func _dining_back(i: int, w: Dictionary) -> void:
 	var x0 := car_x(i)
+	var cx0 := x0 + D.DOOR + 20
 	# konter barista
-	_rr(Rect2(x0 + D.DOOR, 560, 270, 212), Color("b9835a"), 14, D.C_LINE, 4)
-	_rr(Rect2(x0 + D.DOOR - 8, 548, 286, 22), Color("e9c99a"), 8, D.C_LINE, 3)
-	_rr(Rect2(x0 + D.DOOR + 20, 470, 70, 80), Color("6e7880"), 10, D.C_LINE, 3)
-	draw_circle(Vector2(x0 + D.DOOR + 55, 500), 10, Color("e0614a"))
+	_rr(Rect2(cx0, 590, 320, D.WALL_BOT + 30 - 590), Color("a8714a"), 12, D.C_LINE, 4)
+	for n in 4:
+		draw_line(Vector2(cx0 + 20 + n * 80, 610), Vector2(cx0 + 20 + n * 80, D.WALL_BOT + 20), Color("8f5f3c"), 3)
+	_rr(Rect2(cx0 - 8, 578, 336, 20), Color("e9c99a"), 8, D.C_LINE, 3)
+	_rr(Rect2(cx0 + 20, 500, 70, 80), Color("6e7880"), 10, D.C_LINE, 3)
+	draw_circle(Vector2(cx0 + 55, 528), 9, D.C_RED)
 	for k in 3:
-		_rr(Rect2(x0 + D.DOOR + 120 + k * 46, 516, 36, 32), [Color("f3a9a0"), Color("f6d36b"), Color("9fd08a")][k], 10, D.C_LINE, 3)
-	_rr(Rect2(x0 + D.DOOR + 10, 400, 250, 14), Color("9a7a5a"), 4)
-	for k in 6:
-		_rr(Rect2(x0 + D.DOOR + 20 + k * 40, 370, 26, 32), Color("fff"), 6, D.C_LINE, 2)
-	for s in seats(i, g.S.wagons[i - 1]):
-		_rr(Rect2(s.pos.x - 34, s.pos.y - 96, 68, 106), Color("8f5d3f"), 20, D.C_LINE, 4)
-		_rr(Rect2(s.pos.x - 38, s.pos.y - 6, 76, 24), Color("c96a5a"), 12, D.C_LINE, 4)
+		_rr(Rect2(cx0 + 120 + k * 52, 546, 40, 32), [Color("f3a9a0"), Color("f6d36b"), Color("9fd08a")][k], 10, D.C_LINE, 3)
+	_rr(Rect2(cx0 + 10, 430, 300, 12), WOOD_D, 4)
+	for k in 7:
+		_rr(Rect2(cx0 + 20 + k * 40, 400, 26, 30), Color("fff"), 6, D.C_LINE, 2)
+	_booths(i, w)
 
 
 func _kitchen_back(i: int) -> void:
 	var x0 := car_x(i)
-	_rr(Rect2(x0 + 60, 380, D.CAR_W - 120, 30), Color("9a7a5a"), 6)
-	for k in 10:
-		_rr(Rect2(x0 + 80 + k * 88, 330, 50, 50), [Color("e9b26a"), Color("fff"), Color("9fd08a"), Color("f3a9a0")][k % 4], 10, D.C_LINE, 3)
-	_rr(Rect2(x0 + 60, 590, D.CAR_W - 120, 182), Color("c9ced3"), 12, D.C_LINE, 4)
-	_rr(Rect2(x0 + 280, 560, 180, 40), Color("3d4652"), 8, D.C_LINE, 3)
+	var W := car_w(i)
+	_rr(Rect2(x0 + 80, 420, W - 160, 22), WOOD_D, 6)
+	for k in 12:
+		_rr(Rect2(x0 + 100 + k * 100, 380, 50, 42), [Color("e9b26a"), Color("fff"), Color("9fd08a"), Color("f3a9a0")][k % 4], 10, D.C_LINE, 3)
+	_rr(Rect2(x0 + 70, 580, W - 140, D.WALL_BOT + 26 - 580), Color("c9ced3"), 12, D.C_LINE, 4)
+	_rr(Rect2(x0 + 400, 556, 220, 34), Color("3d4652"), 8, D.C_LINE, 3)
 	var t := Time.get_ticks_msec() / 400.0
 	for k in 2:
-		var px := x0 + 320 + k * 90
-		_rr(Rect2(px - 34, 500, 68, 60), Color("8a949d"), 10, D.C_LINE, 3)
+		var px := x0 + 450 + k * 110
+		_rr(Rect2(px - 34, 498, 68, 60), Color("8a949d"), 10, D.C_LINE, 3)
 		for s in 3:
 			var yy := 480 - fposmod(t * 20 + s * 18 + k * 7, 60)
 			draw_circle(Vector2(px - 10 + s * 10 + sin(t + s) * 5, yy), 7, Color(1, 1, 1, 0.5))
-	_rr(Rect2(x0 + 600, 470, 260, 120), Color("dfeef5"), 12, D.C_LINE, 4)
-	draw_line(Vector2(x0 + 730, 470), Vector2(x0 + 730, 590), D.C_LINE, 3)
+	_rr(Rect2(x0 + 800, 470, 300, 110), Color("dfeef5"), 12, D.C_LINE, 4)
+	draw_line(Vector2(x0 + 950, 470), Vector2(x0 + 950, 580), D.C_LINE, 3)
 
 
 func _damage_mark(x: float, i: int) -> void:
-	var y := 470.0 + _seed(i, int(x)) * 120
+	var y := 470.0 + _seed(i, int(x)) * 60
 	for k in 5:
 		var a := float(k) * 1.3
 		draw_line(Vector2(x - 30 + k * 12, y + sin(a) * 18), Vector2(x - 10 + k * 12, y + 30 + cos(a) * 14), [Color("e0614a"), Color("6ab0e0"), Color("2b2b33")][k % 3], 7)
@@ -372,78 +545,92 @@ func _damage_mark(x: float, i: int) -> void:
 
 
 func _car_mid(i: int, w: Dictionary) -> void:
+	# barang di atas meja (digambar di depan tangan penumpang agar terasa di atas meja)
 	var k := kind_of(w)
-	if k == "seat" or k == "special":
-		if w.type == "sleeper":
-			return
+	if (k == "seat" or k == "special" or k == "makan") and w.type != "sleeper":
 		var ss := seats(i, w)
-		var tier: String = w.get("tier", "")
-		for s in ss:
-			var p: Vector2 = s.pos
-			var c := _seat_color(w).darkened(0.18)
-			var wide := 74.0 if tier in ["luxury", "eksekutif"] else 64.0
-			_rr(Rect2(p.x - wide / 2 - 12, p.y - 34, 16, 50), c, 8, D.C_LINE, 3)
-			_rr(Rect2(p.x + wide / 2 - 4, p.y - 34, 16, 50), c, 8, D.C_LINE, 3)
-		# meja di antara kursi yang berhadapan
 		for n in range(0, ss.size(), 2):
 			var mx: float = (ss[n].pos.x + ss[n + 1].pos.x) / 2.0
-			_rr(Rect2(mx - 30, 664, 60, 14), Color("e9c99a"), 6, D.C_LINE, 3)
-			draw_line(Vector2(mx, 678), Vector2(mx, 760), Color("9a7a5a"), 6)
-			_rr(Rect2(mx - 18, 646, 14, 18), Color("fff"), 4, D.C_LINE, 2)
-	elif k == "makan":
-		for t in 2:
-			var tx := car_x(i) + 470 + t * 290
-			_rr(Rect2(tx - 44, 660, 88, 16), Color("fff4dc"), 6, D.C_LINE, 3)
-			draw_line(Vector2(tx, 676), Vector2(tx, 762), Color("8f5d3f"), 8)
-			draw_circle(Vector2(tx - 14, 652), 7, Color("f3a9a0"))
-			_rr(Rect2(tx + 6, 640, 10, 20), Color("9fd08a"), 4)
+			var tw: float = (ss[n + 1].pos.x - ss[n].pos.x) * 0.5
+			_table_items(i, mx, tw, n)
 
 
 func _car_front(i: int, w: Dictionary) -> void:
 	var x0 := car_x(i)
-	var W := D.CAR_W
+	var W := car_w(i)
 	var k := kind_of(w)
 	var c := _livery(w)
 	if k != "cargo":
-		_rr(Rect2(x0, D.CAR_TOP, W, D.CAR_BOT - D.CAR_TOP), Color(0, 0, 0, 0), 34, D.C_LINE, 7)
-		_rr(Rect2(x0 + 6, D.CAR_TOP - 16, W - 12, 26), Color("c9ced3"), 12, D.C_LINE, 4)
-	# rok bawah
-	_rr(Rect2(x0 + 4, 776, W - 8, 52), c, 14, D.C_LINE, 5)
-	draw_rect(Rect2(x0 + 20, 792, W - 40, 6), Color(1, 1, 1, 0.45))
-	# sambungan antar gerbong
-	_rr(Rect2(x0 - D.GAP - 6, 790, D.GAP + 12, 18), Color("5a5a60"), 6, D.C_LINE, 3)
-	_rr(Rect2(x0 - D.GAP + 2, 420, D.GAP - 4, 330), Color("4a4a52"), 6)
+		# bingkai potongan: atap, ujung kiri-kanan, lantai depan
+		_rr4(Rect2(x0, D.CAR_TOP, W, D.CAR_BOT - D.CAR_TOP), Color(0, 0, 0, 0), 70, 70, 10, 10, D.C_LINE, 7)
+		var sb := StyleBoxFlat.new()
+		sb.draw_center = false
+		sb.border_color = SILVER
+		sb.set_border_width_all(18)
+		sb.corner_radius_top_left = 66
+		sb.corner_radius_top_right = 66
+		draw_style_box(sb, Rect2(x0 + 4, D.CAR_TOP + 4, W - 8, D.CAR_BOT - D.CAR_TOP - 20))
+		_rr4(Rect2(x0 + 22, D.CAR_TOP + 22, W - 44, D.CAR_BOT - D.CAR_TOP - 36), Color(0, 0, 0, 0), 54, 54, 0, 0, Color("9aa2ab"), 3)
+		draw_rect(Rect2(x0 + 6, D.CAR_BOT - 18, W - 12, 18), SILVER)
+		draw_line(Vector2(x0 + 6, D.CAR_BOT - 18), Vector2(x0 + W - 6, D.CAR_BOT - 18), D.C_LINE, 3)
+		# atap: ventilasi
+		for n in int(W / 300.0):
+			_rr(Rect2(x0 + 120 + n * 300, D.CAR_TOP - 16, 70, 20), SILVER_D, 10, D.C_LINE, 3)
+	# strip warna tipe gerbong + label
+	_rr(Rect2(x0 + 4, D.CAR_BOT - 2, W - 8, 22), c, 8, D.C_LINE, 4)
+	# sambungan antar gerbong (bellows)
+	var gx := x0 - D.GAP - 4
+	_rr(Rect2(gx, 400, D.GAP + 8, 360), Color("3f4248"), 6, D.C_LINE, 3)
+	for n in 12:
+		draw_line(Vector2(gx + 2, 412 + n * 28), Vector2(gx + D.GAP + 6, 412 + n * 28), Color("5a5e66"), 3)
+	_under(x0, W)
 	_wheels(x0, W)
 	if hl.has(i):
 		var ok: bool = hl[i]
-		_rr(Rect2(x0 + 10, D.CAR_TOP + 10, W - 20, D.CAR_BOT - D.CAR_TOP - 20), Color(0.45, 0.85, 0.4, 0.28) if ok else Color(0.95, 0.35, 0.3, 0.28), 30, Color("5fa36a") if ok else D.C_RED, 8)
+		_rr(Rect2(x0 + 14, D.CAR_TOP + 14, W - 28, D.CAR_BOT - D.CAR_TOP - 28), Color(0.45, 0.85, 0.4, 0.25) if ok else Color(0.95, 0.35, 0.3, 0.25), 50, Color("5fa36a") if ok else D.C_RED, 8)
 	if focus == i:
-		_rr(Rect2(x0 + 4, D.CAR_TOP + 4, W - 8, D.CAR_BOT - D.CAR_TOP - 8), Color(0, 0, 0, 0), 32, D.C_YELLOW, 8)
-	# label tipe gerbong kecil di rok
-	var f: Font = g.font
-	var nm := D.wagon_name(w)
-	draw_string(f, Vector2(x0 + 30, 818), nm, HORIZONTAL_ALIGNMENT_LEFT, W - 60, 22, Color(1, 1, 1, 0.92))
+		_rr(Rect2(x0 + 6, D.CAR_TOP + 6, W - 12, D.CAR_BOT - D.CAR_TOP - 12), Color(0, 0, 0, 0), 60, D.C_YELLOW, 8)
+	draw_string(g.font, Vector2(x0 + 40, D.CAR_BOT + 16), D.wagon_name(w), HORIZONTAL_ALIGNMENT_LEFT, W - 80, 20, Color(1, 1, 1, 0.95))
+
+
+func _under(x0: float, W: float) -> void:
+	# kolong: kotak peralatan, tangki, bogie
+	draw_rect(Rect2(x0 + 30, D.CAR_BOT + 18, W - 60, 12), Color("4a4d54"))
+	var boxes := [0.34, 0.5, 0.62]
+	for n in boxes.size():
+		var bx: float = x0 + W * boxes[n]
+		if n == 1:
+			_rr(Rect2(bx - 70, D.CAR_BOT + 24, 140, 40), Color("9a5a3a"), 18, D.C_LINE, 3)
+			draw_line(Vector2(bx - 40, D.CAR_BOT + 24), Vector2(bx - 40, D.CAR_BOT + 64), Color("7a4a2a"), 3)
+			draw_line(Vector2(bx + 40, D.CAR_BOT + 24), Vector2(bx + 40, D.CAR_BOT + 64), Color("7a4a2a"), 3)
+		else:
+			_rr(Rect2(bx - 55, D.CAR_BOT + 24, 110, 38), Color("8a9098"), 4, D.C_LINE, 3)
+			for s in 3:
+				draw_line(Vector2(bx - 45 + s * 30, D.CAR_BOT + 30), Vector2(bx - 45 + s * 30, D.CAR_BOT + 56), Color("6e747c"), 3)
 
 
 func _wheels(x0: float, W: float) -> void:
 	var rot: float = g.travel * 0.012
+	var wy := D.CAR_BOT + 64
 	for b in 2:
-		var bx := x0 + (160.0 if b == 0 else W - 160.0)
-		_rr(Rect2(bx - 110, 812, 220, 26), Color("4a4a52"), 10, D.C_LINE, 3)
+		var bx := x0 + (170.0 if b == 0 else W - 170.0)
+		_rr(Rect2(bx - 120, D.CAR_BOT + 28, 240, 26), Color("3f4248"), 10, D.C_LINE, 3)
 		for k in 2:
-			var c := Vector2(bx - 55 + k * 110, 846)
-			draw_circle(c, 30, Color("5a5a62"))
-			draw_arc(c, 30, 0, TAU, 28, D.C_LINE, 4, true)
-			draw_circle(c, 10, Color("9aa4ad"))
-			for s in 3:
-				var a := rot + s * TAU / 3.0
-				draw_line(c + Vector2.from_angle(a) * 10, c + Vector2.from_angle(a) * 26, Color("7a8288"), 4)
+			var c := Vector2(bx - 62 + k * 124, wy)
+			draw_circle(c, 32, Color("4e5158"))
+			draw_arc(c, 32, 0, TAU, 28, D.C_LINE, 4, true)
+			draw_circle(c, 24, Color("6a6e76"))
+			draw_circle(c, 9, Color("a8aeb6"))
+			for s in 6:
+				var a := rot + s * TAU / 6.0
+				draw_line(c + Vector2.from_angle(a) * 10, c + Vector2.from_angle(a) * 22, Color("85898f"), 3)
+		_rr(Rect2(bx - 26, D.CAR_BOT + 40, 52, 22), Color("2e3036"), 6, D.C_LINE, 2)
 
 
 # ---------------------------------------------------------------- gerbong kargo
 func _cargo_back(i: int, w: Dictionary) -> void:
 	var x0 := car_x(i)
-	var W := D.CAR_W
+	var W := D.CARGO_W
 	var wd: Dictionary = D.WAGONS[w.type]
 	var c := Color(wd.col)
 	var st: String = wd.style
