@@ -134,6 +134,13 @@ func _ready() -> void:
 		await get_tree().create_timer(2.0).timeout
 		joy = 0.0
 		print("JOY moved ", player.position.x - x0, " cam ", cam.position.x, " hint ", action_hint(), " role ", prole())
+	if _args.has("carttest"):
+		player.position.x = supply_x() + 40
+		await get_tree().create_timer(0.5).timeout
+		print("CART hint ", action_hint(), " sup ", supply_wagon())
+		player_action()
+		await get_tree().create_timer(4.0).timeout
+		print("CART after ", cart(player), " hint ", action_hint())
 	if _args.has("popup"):
 		ui.popup("Naik Level!", "Naik ke Level 2! +5 Diamond\nTerbuka: Gerbong Bagasi, Gerbong Barang, Kondektur, Barista Kereta, Petugas Keamanan, Petugas Tiket, Upgrade Ekonomi Premium")
 	if _args.has("shot"):
@@ -206,7 +213,9 @@ func _new_game() -> void:
 	S.player.fem = true
 	S.player.style = "bun"
 	for w in D.START_WAGONS:
-		S.wagons.append({"type": w.type, "tier": w.tier, "lvl": 1})
+		var nw := {"type": w.type, "lvl": 1}
+		if w.has("tier"): nw.tier = w.tier
+		S.wagons.append(nw)
 	S.crew.append({"role": "masinis", "name": "Pak Darto", "look": Spr.random_look("masinis")})
 
 
@@ -234,6 +243,12 @@ func _load() -> bool:
 	S.phase = "stop"     # penumpang tidak disimpan: lanjut dari stasiun
 	S.pt = 0.0
 	speed = float(S.get("speed", 1.0))
+	# Gerbong Makan wajib (tempat pramugari mengisi keranjang)
+	var has_supply := false
+	for w in S.wagons:
+		if w.type in ["makan", "restorasi"]: has_supply = true
+	if not has_supply:
+		S.wagons.insert(mini(1, S.wagons.size()), {"type": "makan", "lvl": 1})
 	return true
 
 
@@ -1261,10 +1276,61 @@ func set_player_role(r: String) -> void:
 
 
 ## Tugas yang boleh dikerjakan karakter utama sesuai job desk perannya.
+# ---------------------------------------------------------------- keranjang pelayan
+func supply_wagon() -> int:
+	## Gerbong Makan (atau Restorasi) tempat mengisi keranjang; -1 kalau tidak ada
+	for k in ["makan", "restorasi"]:
+		for i in S.wagons.size():
+			if Train.kind_of(S.wagons[i]) == k:
+				return i + 1
+	return -1
+
+
+func supply_x() -> float:
+	var wi := supply_wagon()
+	if wi < 0:
+		return Train.car_x(1) + 150
+	return Train.post_x(wi, Train.kind_of(S.wagons[wi - 1])) - 60
+
+
+func cart(n: Npc) -> Dictionary:
+	if not n.d.has("cart"):
+		n.d.cart = {}
+	return n.d.cart
+
+
+func cart_count(n: Npc) -> int:
+	var t := 0
+	for k in cart(n): t += int(cart(n)[k])
+	return t
+
+
+func cart_cap(n: Npc) -> int:
+	var t := 0
+	for it in D.CART_ITEMS:
+		if _can_item(n, it, ""): t += D.CART_EACH
+	return t
+
+
+## Pesanan ini harus diambil dari keranjang (makanan/minuman yang belum disiapkan barista/koki).
+func needs_cart(item: String, prep: String) -> bool:
+	return item in D.CART_ITEMS and prep != "ready"
+
+
+func has_in_cart(n: Npc, item: String) -> bool:
+	return int(cart(n).get(item, 0)) > 0
+
+
+func is_server(n: Npc) -> bool:
+	var r: String = prole() if n.kind == "player" else n.d.get("role", "")
+	return r in D.SERVERS
+
+
 func player_can(j: Dictionary) -> bool:
 	var r := prole()
 	var cats := _cats(player)
 	match j.t:
+		"restock": return r in D.SERVERS
 		"req":
 			if STATION_CREW.has(r):
 				return false
@@ -1314,14 +1380,26 @@ func action_hint() -> String:
 		return "Bekerja..."
 	var j := _find_job(player, true, 220.0)
 	if j.is_empty():
+		if is_server(player) and _missing_cart_req(player):
+			return "Keranjang kosong — ke Gerbong Makan"
 		return ""
 	match j.t:
-		"req": return D.ITEMS[j.o.d.req].name
+		"restock": return "Isi keranjang"
+		"req": return "Antar " + D.ITEMS[j.o.d.req].name.to_lower()
 		"prep": return "Buat " + D.ITEMS[j.o.d.req].name.to_lower()
 		"trash": return "Bersihkan"
 		"repair": return "Perbaiki"
 		"kacau": return "Tangani"
 	return "Kerjakan"
+
+
+## Ada pesanan yang bisa kuantar tapi barangnya tidak ada di keranjang?
+func _missing_cart_req(n: Npc) -> bool:
+	for p in passengers:
+		var pr: String = p.d.get("prep", "")
+		if p.d.req != "" and pr != "need" and p.d.state == "seated" and p.d.rby == null and _can_item(n, p.d.req, pr) and needs_cart(p.d.req, pr) and not has_in_cart(n, p.d.req):
+			return true
+	return false
 
 
 func _tick_joy(dt: float) -> void:
@@ -1361,8 +1439,6 @@ func _can_item(n: Npc, item: String, prep := "") -> bool:
 	var r: String = prole() if n.kind == "player" else n.d.role
 	if STATION_CREW.has(r):
 		return false
-	if item in ["nasi", "sup"] and prep != "ready":
-		return r == "restorasi"       # tanpa koki: petugas restorasi memasak & mengantar sendiri
 	if prep == "ready" and r in ["pramugari", "pramugara", "restorasi"]:
 		return true
 	return r in D.ITEMS[item].roles
@@ -1398,10 +1474,22 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 			if pr == "need":
 				continue                 # tunggu dibuat barista / koki
 			if p.d.req != "" and p.d.rby == null and p.d.get("pby") == null and p.d.state == "seated" and _can_item(n, p.d.req, pr):
+				if needs_cart(p.d.req, pr) and not has_in_cart(n, p.d.req):
+					continue           # ambil dulu di Gerbong Makan
 				var dd := absf(p.position.x - x)
 				if dd < bd and dd <= reach:
 					bd = dd
 					best = {"t": "req", "o": p}
+	# isi keranjang di Gerbong Makan: kalau dekat konter (manual) atau ada pesanan yang barangnya habis
+	if is_server(n) and supply_wagon() > 0 and cart_count(n) < cart_cap(n):
+		var dsx := absf(supply_x() - x)
+		if manual:
+			if dsx <= reach and dsx < bd:
+				bd = dsx
+				best = {"t": "restock"}
+		elif auto_s and best.is_empty() and (cart_count(n) == 0 or _missing_cart_req(n)):
+			best = {"t": "restock"}
+			bd = dsx
 	if auto_c and (all or "clean" in cats):
 		for t in trash:
 			if t.claim == null:
@@ -1432,6 +1520,7 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 
 func _job_valid(j: Dictionary) -> bool:
 	match j.t:
+		"restock": return supply_wagon() > 0
 		"req": return is_instance_valid(j.o) and j.o.d.req != "" and j.o.d.state == "seated"
 		"prep": return is_instance_valid(j.o) and j.o.d.req != "" and j.o.d.state == "seated" and j.o.d.get("prep", "") == "need"
 		"trash": return trash.has(j.o)
@@ -1472,6 +1561,7 @@ func _release(n: Npc) -> void:
 func _job_x(j: Dictionary, n: Npc) -> float:
 	var tx := 0.0
 	match j.t:
+		"restock": tx = supply_x()
 		"req": tx = j.o.position.x + (50.0 if n.position.x > j.o.position.x else -50.0)
 		"prep": tx = station_x(n.d.role)
 		"trash": tx = j.o.x + (40.0 if n.position.x > j.o.x else -40.0)
@@ -1483,6 +1573,7 @@ func _job_x(j: Dictionary, n: Npc) -> float:
 func _job_dur(j: Dictionary, n: Npc) -> float:
 	var pl := n.kind == "player"
 	match j.t:
+		"restock": return 1.6 if pl else 2.0
 		"prep":
 			var it0: String = j.o.d.req
 			return float(D.ITEMS[it0].dur) * (0.6 if n.d.role == "barista" else 0.7) * (0.75 if has_wagon("restorasi") and n.d.role == "koki" else 1.0)
@@ -1521,7 +1612,7 @@ func _start_job(n: Npc, j: Dictionary) -> void:
 		if not _job_valid(j):
 			_release(n)
 			return
-		var o_x: float = j.o.position.x if j.t in ["req", "kacau"] else (n.position.x + 1.0 if j.t == "prep" else j.o.x)
+		var o_x: float = j.o.position.x if j.t in ["req", "kacau"] else (n.position.x + 1.0 if j.t in ["prep", "restock"] else j.o.x)
 		n.facing = 1 if o_x > n.position.x else -1
 		n.face = "angry" if j.t == "kacau" else "happy"
 		n.work(_job_dur(j, n), func(): _finish(n, j)))
@@ -1535,6 +1626,13 @@ func _finish(n: Npc, j: Dictionary) -> void:
 		return
 	var who: String = "Kamu" if n.kind == "player" else D.CREW[n.d.role].name
 	match j.t:
+		"restock":
+			var c := cart(n)
+			for it in D.CART_ITEMS:
+				if _can_item(n, it, ""):
+					c[it] = D.CART_EACH
+			if n.kind == "player":
+				toast("Keranjang terisi: %d makanan & minuman" % cart_count(n))
 		"prep":
 			var pp: Npc = j.o
 			pp.d.prep = "ready"
@@ -1546,6 +1644,13 @@ func _finish(n: Npc, j: Dictionary) -> void:
 		"req":
 			var p: Npc = j.o
 			var it: String = p.d.req
+			if needs_cart(it, p.d.get("prep", "")):
+				if not has_in_cart(n, it):
+					_release(n)
+					n.job = {}
+					n.busy = false
+					return
+				cart(n)[it] = int(cart(n)[it]) - 1
 			var price: float = D.ITEMS[it].price
 			if p.d.get("made_by", "") == "barista": price *= 1.3
 			if p.d.get("made_by", "") == "koki": price *= 1.25
@@ -1637,7 +1742,7 @@ func player_do(j: Dictionary) -> void:
 	if j.t == "req" and j.o.d.get("prep", "") == "need":
 		j.o.d.prep = ""                # kamu membuatnya sendiri
 	for q in player_q:
-		if q.o == j.o:
+		if q.get("o") == j.get("o") and q.t == j.t:
 			return
 	if player.busy and player.job.get("o") == j.o:
 		return
@@ -1647,7 +1752,13 @@ func player_do(j: Dictionary) -> void:
 	if player_q.size() >= 6:
 		toast("Antrean tugasmu penuh")
 		return
-	player_q.append(j)
+	if j.t == "req" and needs_cart(j.o.d.req, j.o.d.get("prep", "")) and not has_in_cart(player, j.o.d.req):
+		toast("Ambil %s dulu di Gerbong Makan" % D.ITEMS[j.o.d.req].name.to_lower())
+		var has_rs := false
+		for q in player_q:
+			if q.t == "restock": has_rs = true
+		if not has_rs:
+			player_q.append({"t": "restock"})
 	_claim(j, player)
 	if j.t == "kacau":
 		j.o.busy = true
@@ -1768,6 +1879,13 @@ func sell_wagon(idx: int) -> void:
 		toast("Kereta butuh minimal 1 gerbong")
 		return
 	var w: Dictionary = S.wagons[idx]
+	if w.type in ["makan", "restorasi"]:
+		var n_sup := 0
+		for w2 in S.wagons:
+			if w2.type in ["makan", "restorasi"]: n_sup += 1
+		if n_sup <= 1:
+			toast("Gerbong Makan wajib ada: tempat mengisi keranjang makanan & minuman")
+			return
 	var refund := wagon_cost(w.type, w.get("tier", "eko")) * 0.4
 	var shift := Train.car_w(wi) + D.GAP
 	S.wagons.remove_at(idx)

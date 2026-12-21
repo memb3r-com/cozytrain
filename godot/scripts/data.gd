@@ -117,7 +117,7 @@ const SERVICE_MENU := [
 	{"name": "Kereta Makan (Dining Service)", "w": "makan"},
 ]
 
-const START_WAGONS := [{"type": "penumpang", "tier": "eko"}, {"type": "penumpang", "tier": "eko"}]
+const START_WAGONS := [{"type": "penumpang", "tier": "eko"}, {"type": "makan"}, {"type": "penumpang", "tier": "eko"}]
 const START_MAX_WAGONS := 3
 const MAX_WAGONS_CAP := 12
 const START_MONEY := 200000
@@ -130,14 +130,18 @@ const ITEMS := {
 	"teh": {"name": "Teh manis", "price": 10000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 2.0},
 	"air": {"name": "Air mineral", "price": 5000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.2},
 	"roti": {"name": "Roti", "price": 12000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.5},
-	"nasi": {"name": "Nasi goreng", "price": 32000, "roles": ["restorasi"], "dur": 4.5, "need": "food"},
-	"sup": {"name": "Sup hangat", "price": 26000, "roles": ["restorasi"], "dur": 4.0, "need": "food"},
+	"nasi": {"name": "Nasi goreng", "price": 32000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 4.5, "need": "food"},
+	"sup": {"name": "Sup hangat", "price": 26000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 4.0, "need": "food"},
 	"selimut": {"name": "Selimut", "price": 8000, "roles": ["pramugari", "pramugara"], "dur": 1.5, "need": "comfy"},
 	"bantal": {"name": "Bantal", "price": 6000, "roles": ["pramugari", "pramugara"], "dur": 1.2, "need": "comfy"},
 	"koper": {"name": "Bantu bagasi", "price": 10000, "roles": ["bagasi", "pramugara"], "dur": 2.0, "need": "luggage"},
 	"obat": {"name": "Obat / P3K", "price": 20000, "roles": ["medis"], "dur": 3.5, "need": "sick"},
 	"tiket": {"name": "Tanya tiket", "price": 3000, "roles": ["kondektur", "tiket"], "dur": 1.5},
 }
+## Keranjang/troli pelayan: makanan & minuman diambil dulu di Gerbong Makan, baru diantar.
+const CART_ITEMS := ["kopi", "teh", "air", "roti", "nasi", "sup"]
+const CART_EACH := 2            # isi tiap jenis saat mengisi keranjang
+const SERVERS := ["pramugari", "pramugara", "restorasi"]
 const REQ_PATIENCE := 26.0     # menit game sebelum penumpang kesal
 const TRASH_CHANCE := 0.010    # peluang per menit per penumpang
 const CLEAN_DUR := 1.6

@@ -360,8 +360,11 @@ func refresh_action() -> void:
 	if act_btn == null or g == null or g.player == null:
 		return
 	var h: String = g.action_hint()
-	act_btn.text = h if h != "" else D.CREW[g.prole()].name
-	act_btn.disabled = h == "" or h == "Bekerja..."
+	var t: String = h if h != "" else D.CREW[g.prole()].name
+	if g.is_server(g.player):
+		t += "\nKeranjang %d/%d" % [g.cart_count(g.player), g.cart_cap(g.player)]
+	act_btn.text = t
+	act_btn.disabled = h == "" or h == "Bekerja..." or h.begins_with("Keranjang kosong")
 
 
 func _nav(id: String) -> void:

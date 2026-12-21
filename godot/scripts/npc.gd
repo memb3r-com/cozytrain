@@ -347,13 +347,13 @@ func _draw() -> void:
 		var c2 := Vector2(40 * facing, top + 20)
 		draw_circle(c2, 18, Color(1, 1, 1, 0.9))
 		draw_arc(c2, 16, -PI / 2, -PI / 2 + TAU * clampf(work_t / work_dur, 0, 1), 24, Color("5fa36a"), 6, true)
-	if kind == "crew" and L.get("role", "") in ["pramugari", "restorasi"] and pose in ["walk", "stand"]:
-		_trolley(Vector2(52 * facing, 0))
+	if g and pose in ["walk", "stand", "work"] and g.is_server(self) and (kind == "player" or L.get("role", "") in ["pramugari", "restorasi"]):
+		_trolley(Vector2(52 * facing, 0), g.cart_count(self))
 	if kind == "player":
 		draw_colored_polygon(PackedVector2Array([Vector2(-12, top - 4), Vector2(12, top - 4), Vector2(0, top + 12)]), D.C_YELLOW)
 
 
-func _trolley(o: Vector2) -> void:
+func _trolley(o: Vector2, n_items := 9) -> void:
 	var w := 70.0
 	var x0 := o.x - w / 2
 	var ln := D.C_LINE
@@ -364,6 +364,7 @@ func _trolley(o: Vector2) -> void:
 		draw_rect(Rect2(x0 - 2, y, w + 4, 6), Color("c9ced3"))
 		draw_line(Vector2(x0 - 2, y), Vector2(x0 + w + 2, y), ln, 2)
 		for n in 3:
+			if (2 - k) * 3 + n >= n_items: continue      # isi troli = isi keranjang
 			var c: Color = [Color("fff"), Color("e9b26a"), Color("f3a9a0"), Color("9fd08a")][(k + n) % 4]
 			draw_rect(Rect2(x0 + 6 + n * 21, y - 14, 14, 14), c)
 			draw_rect(Rect2(x0 + 6 + n * 21, y - 14, 14, 14), ln, false, 1.5)
