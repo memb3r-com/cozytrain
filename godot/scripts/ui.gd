@@ -504,7 +504,8 @@ func _portrait(role: String, kacau := "") -> Texture2D:
 	var k := role + "|" + kacau
 	if not _portraits.has(k):
 		var L := Spr.random_look(role, kacau)
-		_portraits[k] = Spr.tex(L, "stand")
+		var ar := Npc.art_role(L)
+		_portraits[k] = Npc.art_tex(ar, "diam") if ar != "" else Spr.tex(L, "stand")
 	return _portraits[k]
 
 

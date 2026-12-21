@@ -197,12 +197,7 @@ func _loco_back() -> void:
 	# tuas
 	draw_line(Vector2(180, 640), Vector2(196, 612), Color("2a2a30"), 5)
 	draw_circle(Vector2(196, 612), 6, D.C_RED)
-	# kursi masinis
-	var m := MASINIS
-	_rr(Rect2(m.x - 10, m.y - 88, 40, 94), Color("3a3f48"), 14, D.C_LINE, 3)
-	_rr(Rect2(m.x - 24, m.y - 6, 64, 18), Color("4a505a"), 8, D.C_LINE, 3)
-	draw_line(Vector2(m.x + 10, m.y + 12), Vector2(m.x + 10, D.FLOOR_Y), Color("6e747c"), 6)
-	_rr(Rect2(m.x - 20, D.FLOOR_Y - 6, 60, 10), Color("6e747c"), 4)
+	# kursi masinis sudah ada di sprite ilustrasi masinis (pose duduk)
 	# sekat belakang kabin: pintu, foto, tanaman
 	_rr(Rect2(W - 140, 400, 96, 270), Color("c9a074"), 8, D.C_LINE, 4)
 	_rr(Rect2(W - 122, 422, 60, 90), Color(0.82, 0.93, 1, 0.5), 6, D.C_LINE, 3)

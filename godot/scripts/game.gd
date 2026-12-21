@@ -967,7 +967,7 @@ func _spawn_crew(c: Dictionary) -> Npc:
 	n.d = {"role": c.role, "idle": randf_range(0, 3), "rec": c}
 	n.z_index = 3
 	if c.role == "masinis":
-		n.position = Vector2(Train.MASINIS.x, Train.MASINIS.y)
+		n.position = Vector2(Train.MASINIS.x, Train.MASINIS.y) if n.art == "" else Vector2(Train.MASINIS.x + 10, D.FLOOR_Y + 14)
 		n.facing = -1
 		n.set_pose("sit")
 		n.z_index = 1
@@ -1179,6 +1179,7 @@ func _start_job(n: Npc, j: Dictionary) -> void:
 			return
 		var o_x: float = j.o.position.x if j.t in ["req", "kacau"] else j.o.x
 		n.facing = 1 if o_x > n.position.x else -1
+		n.face = "angry" if j.t == "kacau" else "happy"
 		n.work(_job_dur(j, n), func(): _finish(n, j)))
 	if n.position.distance_to(Vector2(tx, D.FLOOR_Y)) < 1:
 		pass
@@ -1759,8 +1760,15 @@ func _shot_after(sec: float) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	var img := get_viewport().get_texture().get_image()
-	img.save_png(_args.shot)
+	var nf := int(_args.get("frames", "1"))
+	for fi in nf:
+		var img := get_viewport().get_texture().get_image()
+		if nf == 1:
+			img.save_png(_args.shot)
+		else:
+			img.save_jpg(str(_args.shot).replace(".png", "_%03d.jpg" % fi), 0.85)
+			await get_tree().create_timer(0.066).timeout
+			await RenderingServer.frame_post_draw
 	print("SHOT ", _args.shot)
 	if not _args.has("keep"):
 		get_tree().quit()

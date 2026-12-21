@@ -18,6 +18,33 @@ var speed_mul := 1.0
 var _anim := 0.0
 var _frame := 0
 var spr: Sprite2D
+var pivot: Node2D          # titik kaki: dipakai untuk goyang/napas/langkah
+var art := ""              # peran yang punya sprite ilustrasi (assets/chars/<peran>)
+var _t := 0.0
+var _wave_t := 0.0
+var _idle_wave := randf_range(6, 14)
+
+const ART_H := 168.0       # tinggi berdiri sprite ilustrasi di dunia
+static var ART := {}
+static var _art_tex := {}
+
+
+static func art_role(L: Dictionary) -> String:
+	if ART.is_empty():
+		var f := FileAccess.open("res://assets/chars/anchors.json", FileAccess.READ)
+		if f:
+			ART = JSON.parse_string(f.get_as_text())
+		if ART.is_empty(): ART = {"_": {}}
+	var r: String = L.get("role", "")
+	if r == "pramugari": r = "pemain"
+	return r if ART.has(r) and L.get("kacau", "") == "" else ""
+
+
+static func art_tex(role: String, pose: String) -> Texture2D:
+	var k := role + "/" + pose
+	if not _art_tex.has(k):
+		_art_tex[k] = load("res://assets/chars/%s/%s.png" % [role, pose])
+	return _art_tex[k]
 
 # data permainan (diisi game.gd)
 var d := {}                # penumpang: budget, legs, mood, wagon, seat, lug, req ...
@@ -39,13 +66,41 @@ func setup(p_game, p_kind: String, look: Dictionary, p_name := "") -> void:
 	kind = p_kind
 	L = look
 	nm = p_name
+	pivot = Node2D.new()
+	add_child(pivot)
 	spr = Sprite2D.new()
 	spr.centered = false
-	add_child(spr)
+	spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	pivot.add_child(spr)
+	art = art_role(L)
 	_refresh()
 
 
+func _art_pose() -> String:
+	if _wave_t > 0 and pose == "stand": return "jalan2"
+	match pose:
+		"walk": return "jalan1" if _frame == 0 else "diam"
+		"work": return "marah" if face == "angry" else "bekerja"
+		"sit": return "duduk"
+		"lie": return "tidur"
+	if face == "angry": return "marah"
+	if face == "neutral": return "datar"
+	return "diam"
+
+
+func _art_scale() -> float:
+	return ART_H / float(ART[art]["diam"]["h"])
+
+
 func _refresh() -> void:
+	if art != "":
+		var ap := _art_pose()
+		var a: Dictionary = ART[art][ap]
+		var sc := _art_scale()
+		spr.texture = art_tex(art, ap)
+		spr.scale = Vector2(sc * facing, sc)
+		spr.position = Vector2(-float(a.ax) * sc * facing, -float(a.ay) * sc)
+		return
 	var t: Texture2D = Spr.tex(L, pose, _frame, face)
 	spr.texture = t
 	var s := K / Spr.RES
@@ -127,15 +182,60 @@ func _process(dt: float) -> void:
 		work_t += dt
 		if work_t >= work_dur:
 			work_dur = 0
+			face = "happy"
 			set_pose("stand")
 			var cb2 := on_done
 			on_done = Callable()
 			if cb2.is_valid():
 				cb2.call()
+	_animate(dt)
 	queue_redraw()
 
 
+func _animate(dt: float) -> void:
+	_t += dt
+	if art == "":
+		pivot.position = Vector2.ZERO
+		pivot.rotation = 0
+		pivot.scale = Vector2.ONE
+		return
+	match pose:
+		"walk":
+			# langkah: naik sedikit saat kaki merapat, goyang badan kiri-kanan
+			var ph := _anim / 0.18
+			pivot.position.y = -4.0 * sin(ph * PI) if _frame == 1 else -1.5 * sin(ph * PI)
+			pivot.rotation = 0.035 * sin(_t * 9.0) * facing
+			pivot.scale = Vector2.ONE
+		"work":
+			pivot.position.y = -2.0 * absf(sin(_t * 5.0))
+			pivot.rotation = 0.03 * sin(_t * 6.0) * facing
+			pivot.scale = Vector2(1, 1.0 + 0.01 * sin(_t * 6.0))
+		"lie":
+			pivot.position = Vector2.ZERO
+			pivot.rotation = 0
+			pivot.scale = Vector2(1, 1.0 + 0.02 * sin(_t * 1.8))
+		_:
+			pivot.position.y = 0
+			pivot.rotation = 0
+			pivot.scale = Vector2(1, 1.0 + 0.012 * sin(_t * 2.4))
+	# kru yang menganggur sesekali melambai ke penumpang
+	if kind == "crew" and pose == "stand" and path.is_empty() and not busy:
+		_idle_wave -= dt
+		if _idle_wave <= 0 and _wave_t <= 0:
+			_wave_t = 1.4
+			_idle_wave = randf_range(8, 18)
+			_refresh()
+	if _wave_t > 0:
+		_wave_t -= dt
+		if _wave_t <= 0 or pose != "stand":
+			_wave_t = 0
+			_refresh()
+
+
 func _top() -> float:
+	if art != "":
+		var ap := _art_pose()
+		return -float(ART[art][ap]["ay"]) * _art_scale() - 6.0
 	var top := -186.0 * K
 	if pose == "sit": top = -112.0 * K
 	if pose == "lie": top = -58.0
@@ -207,6 +307,10 @@ func _trolley(o: Vector2) -> void:
 ## Kotak sentuh (koordinat lokal).
 func hit(p: Vector2) -> bool:
 	var lp := p - global_position
+	if art != "":
+		var a: Dictionary = ART[art][_art_pose()]
+		var sc := _art_scale()
+		return Rect2(-float(a.ax) * sc, -float(a.ay) * sc, float(a.w) * sc, float(a.h) * sc).has_point(Vector2(lp.x * facing, lp.y))
 	if pose == "lie":
 		return Rect2(-90, -60, 180, 70).has_point(lp)
 	if pose == "sit":
