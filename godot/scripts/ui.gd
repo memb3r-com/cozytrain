@@ -31,14 +31,23 @@ var _portraits := {}
 func _apply_safe_area() -> void:
 	if not OS.has_feature("web"):
 		return
-	var js := "(function(){var d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom);visibility:hidden';document.body.appendChild(d);var s=getComputedStyle(d);var r=[parseFloat(s.paddingLeft)||0,parseFloat(s.paddingRight)||0,parseFloat(s.paddingBottom)||0,window.innerWidth];d.remove();return r.join(',');})()"
+	var js := "(function(){var d=document.createElement('div');d.style.cssText='position:fixed;left:0;top:0;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom);padding-top:env(safe-area-inset-top);visibility:hidden';document.body.appendChild(d);var s=getComputedStyle(d);var r=[parseFloat(s.paddingLeft)||0,parseFloat(s.paddingRight)||0,parseFloat(s.paddingBottom)||0,window.innerWidth,parseFloat(s.paddingTop)||0,window.innerHeight];d.remove();return r.join(',');})()"
 	var r = JavaScriptBridge.eval(js, true)
 	if r == null:
 		return
 	var v := str(r).split(",")
-	if v.size() < 4 or float(v[3]) <= 0:
+	if v.size() < 6 or float(v[3]) <= 0:
 		return
-	var k := get_viewport().get_visible_rect().size.x / float(v[3])
+	var iw := float(v[3])
+	var ih := float(v[5])
+	if ih > iw * 1.05:
+		# layar tegak: game diputar 90°, notch atas/bawah HP jadi kiri/kanan game
+		var k2 := get_viewport().get_visible_rect().size.x / ih
+		root.offset_left = float(v[4]) * k2
+		root.offset_right = -float(v[2]) * k2
+		root.offset_bottom = -float(v[0]) * k2 * 0.5
+		return
+	var k := get_viewport().get_visible_rect().size.x / iw
 	root.offset_left = float(v[0]) * k
 	root.offset_right = -float(v[1]) * k
 	root.offset_bottom = -float(v[2]) * k * 0.5

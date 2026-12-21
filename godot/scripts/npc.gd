@@ -87,7 +87,13 @@ func setup(p_game, p_kind: String, look: Dictionary, p_name := "") -> void:
 func _art_pose() -> String:
 	if _wave_t > 0 and pose == "stand": return _idle_pose
 	match pose:
-		"walk": return "jalan1" if _frame == 0 else "jalan2"
+		"walk":
+			# siklus langkah: jalan1 -> kaki rapat -> jalan2 -> kaki rapat (frame "b" dibuat tools/walk_mid.py)
+			var seq := ["jalan1", "jalan1b", "jalan2", "jalan2b"]
+			var nm: String = seq[_frame % 4]
+			if not ART[art].has(nm):
+				nm = "jalan1b" if nm == "jalan2b" and ART[art].has("jalan1b") else ("jalan1" if _frame < 2 else "jalan2")
+			return nm
 		"work": return "marah" if face == "angry" else "bekerja"
 		"sit": return "duduk"
 		"lie": return "tidur"
@@ -113,7 +119,7 @@ func _refresh() -> void:
 		spr.position = Vector2(-float(a.ax) * sc * facing, -float(a.ay) * sc)
 		_apply_cloth(tex_name)
 		return
-	var t: Texture2D = Spr.tex(L, pose, _frame, face)
+	var t: Texture2D = Spr.tex(L, pose, _frame % 2, face)
 	spr.texture = t
 	var s := K / Spr.RES
 	spr.scale = Vector2(s * facing, s)
@@ -208,9 +214,9 @@ func _process(dt: float) -> void:
 					facing = nf
 					_refresh()
 			_anim += dt
-			if _anim > 0.26:
+			if _anim > 0.17:
 				_anim = 0
-				_frame = 1 - _frame
+				_frame = (_frame + 1) % 4
 				_refresh()
 	elif pose == "work" and work_dur > 0:
 		work_t += dt

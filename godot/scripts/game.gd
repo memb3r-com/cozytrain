@@ -395,6 +395,14 @@ func _view() -> void:
 	view_r = cam.position.x + vs.x / 2.0 / z
 
 
+## Titik layar game -> titik layar asli (kalau tampilan diputar oleh boot.gd). Untuk alat uji.
+func _to_root(p: Vector2) -> Vector2:
+	var c := get_viewport().get_parent()
+	if c is SubViewportContainer:
+		p = (c as SubViewportContainer).get_global_transform() * p
+	return get_tree().root.get_final_transform() * p
+
+
 func world_to_screen(p: Vector2) -> Vector2:
 	return get_viewport().get_canvas_transform() * p
 
@@ -1675,6 +1683,7 @@ func toast(t: String) -> void:
 
 # ================================================================ input
 func _unhandled_input(ev: InputEvent) -> void:
+	if _args.has("dbgin") and ev is InputEventMouseButton: print("IN ", ev.position)
 	if ev is InputEventScreenTouch:
 		if ev.pressed: _touches[ev.index] = ev.position
 		else: _touches.erase(ev.index)
@@ -2001,10 +2010,10 @@ func _shot_after(sec: float) -> void:
 	await get_tree().create_timer(sec).timeout
 	if _args.has("dragtest"):
 		print("waiting ", waiting.size(), " money ", S.money)
-		var tgt := world_to_screen(Vector2(Train.car_x(1) + 500, 600))
+		var tgt := _to_root(world_to_screen(Vector2(Train.car_x(1) + 500, 600)))
 		for p in waiting.duplicate():
-			var sp := world_to_screen(p.position + Vector2(0, -60))
-			print("p at ", p.position, " screen ", sp, " moving ", p.is_moving())
+			var sp := _to_root(world_to_screen(p.position + Vector2(0, -60)))
+			print("p at ", p.position, " screen ", sp, " game ", world_to_screen(p.position + Vector2(0, -60)), " moving ", p.is_moving())
 			var e := InputEventMouseButton.new()
 			e.button_index = MOUSE_BUTTON_LEFT
 			e.pressed = true
