@@ -14,6 +14,7 @@ var paused := false
 var night := 0.0
 var travel := 0.0
 var plat_off := 0.0
+var plat_back: Node2D
 var view_l := 0.0
 var view_r := 1920.0
 
@@ -140,6 +141,13 @@ func _build_scene() -> void:
 	cam = Camera2D.new()
 	cam.zoom = Vector2(0.9, 0.9)
 	add_child(cam)
+	plat_back = Node2D.new()
+	var pback: Node2D = plat_back
+	pback.set_script(GroundDraw)
+	pback.g = self
+	pback.mode = "back"
+	pback.z_index = -3
+	add_child(pback)
 	var rail := Node2D.new()
 	rail.set_script(GroundDraw)
 	rail.g = self
@@ -2153,6 +2161,7 @@ func _export_sheets(out: String) -> void:
 		cam.zoom = Vector2(z, z)
 		cam.position = Vector2(Train.car_x(i) + w / 2.0, 600.0)
 		plat_node.visible = false
+		plat_back.visible = false
 		plat_off = 99999.0
 		_view()
 		for _f in 4:
