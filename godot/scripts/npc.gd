@@ -98,6 +98,8 @@ func _art_pose() -> String:
 		"work":
 			if face == "angry": return "marah"
 			var jt: String = job.get("t", "")
+			if jt == "greet" and ART[art].has("jalan2"): return "jalan2"      # melambai menyapa
+			if jt in ["guide", "call"] and ART[art].has("arah"): return "arah"
 			if ART[art].has("angkat") and (jt == "restock" or (jt == "req" and is_instance_valid(job.get("o")) and job.o.d.get("req", "") == "koper")):
 				return "angkat"            # mengangkat koper / mengisi troli
 			return "bekerja"
@@ -377,7 +379,9 @@ static var _bag_tex := {}
 ## Koper / tas penumpang: ditarik di belakang saat berjalan, diletakkan di lantai saat duduk.
 func _draw_bag() -> void:
 	var b: String = d.get("bag", "")
-	if b == "" or kind != "pass" or held or pose == "lie":
+	if b == "" or kind != "pass" or held:
+		return
+	if pose == "lie" and not d.get("bag_up", false):
 		return
 	if not _bag_tex.has(b):
 		_bag_tex[b] = load("res://assets/bags/%s.png" % b)
@@ -396,6 +400,17 @@ func _draw_bag() -> void:
 		x = -facing * (34.0 if suit else 26.0)
 		if not suit:
 			foot = -54.0          # tas kecil dijinjing di samping badan
+	# sudah dinaikkan ke rak bagasi di atas kursinya
+	if d.get("bag_up", false) and d.get("state", "") == "seated" and g:
+		var rk := Train.rack(int(d.get("wi", -1)))
+		if not rk.is_empty():
+			var sc := minf(1.0, rk.h * 1.0 / h)
+			var bw := w * sc
+			var bh := h * sc
+			var wx := clampf(position.x - facing * 20.0, rk.x0 + bw / 2, rk.x1 - bw / 2)
+			var lp := Vector2(wx, rk.y) - position
+			draw_texture_rect(t, Rect2(lp.x - bw / 2, lp.y - bh, bw, bh), false)
+			return
 	var r := Rect2(x - w / 2, foot - h, w, h)
 	if not suit and pose != "sit" and facing < 0:
 		draw_texture_rect(t, r, false)

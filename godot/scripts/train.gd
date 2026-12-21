@@ -16,14 +16,14 @@ static var _wtex := {}
 ## tables = x meja (penumpang duduk di kiri & kanannya), off = jarak kursi dari meja,
 ## sit = y kaki penumpang duduk, bunks = [x, y kasur bawah, y kasur atas], post = tempat jaga kru.
 const WLAYOUT := {
-	"eko": {"tables": [200, 406, 612, 819, 1025, 1231], "off": 68, "sit": 498},
-	"bisnis": {"tables": [220, 467, 715, 962, 1210], "off": 84, "sit": 498},
-	"eksekutif": {"tables": [250, 560, 868, 1180], "off": 104, "sit": 498},
-	"luxury": {"tables": [305, 715, 1127], "off": 136, "sit": 500},
-	"makan": {"tables": [600, 892, 1187], "off": 102, "sit": 498, "post": 262},
+	"eko": {"tables": [200, 406, 612, 819, 1025, 1231], "off": 68, "sit": 498, "rack": [123, 104, 1282]},
+	"bisnis": {"tables": [220, 467, 715, 962, 1210], "off": 84, "sit": 498, "rack": [122, 104, 1278]},
+	"eksekutif": {"tables": [250, 560, 868, 1180], "off": 104, "sit": 498, "rack": [122, 104, 1276]},
+	"luxury": {"tables": [305, 715, 1127], "off": 136, "sit": 500, "rack": [122, 114, 1276]},
+	"makan": {"tables": [600, 892, 1187], "off": 102, "sit": 498, "post": 262, "rack": [106, 1040, 1266]},
 	"restorasi": {"post_koki": 520, "post": 1040},
 	"sleeper": {"bunks": [[300, 457, 318], [712, 457, 318], [1122, 457, 318]]},
-	"lokomotif": {"masinis": [500, 774], "seat": [492, 506]},
+	"lokomotif": {"masinis": [500, 774], "seat": [492, 513]},
 }
 
 
@@ -69,9 +69,21 @@ static func art_tex(k: String) -> Texture2D:
 	return _wtex[k]
 
 
+## Rak bagasi gerbong ke-i: {y: tepi atas papan rak (dunia), x0, x1, h: tinggi ruang rak}; {} kalau tidak ada
+static func rack(i: int) -> Dictionary:
+	var k := art_key(i)
+	if k == "" or not WLAYOUT.has(k) or not WLAYOUT[k].has("rack"):
+		return {}
+	var r: Array = WLAYOUT[k].rack          # koordinat PNG (setelah dipotong) → tambah offset sumber
+	var a0: Dictionary = WART[k]
+	var a := art_pt(i, k, r[1] + float(a0.ox), r[0] + float(a0.oy))
+	var b := art_pt(i, k, r[2] + float(a0.ox), r[0] - 46 + float(a0.oy))
+	return {"y": a.y, "x0": a.x, "x1": b.x, "h": a.y - b.y}
+
+
 static func masinis_pos() -> Vector2:
 	if art_key(0) != "":
-		# masinis duduk di kursi kulit bawaan gambar lokomotif (sprite-nya tanpa kursi):
+		# masinis duduk di kursi masinis baru (assets/wagons/kursi_masinis.png, sudah menyatu di gambar lokomotif):
 		# titik jangkar sprite = pinggul di bantalan kursi + jarak pinggul→jangkar
 		var m: Array = WLAYOUT.lokomotif.seat
 		return art_pt(0, "lokomotif", m[0], m[1]) + Vector2(18, 146)

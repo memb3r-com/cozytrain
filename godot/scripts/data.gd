@@ -147,7 +147,7 @@ const ITEMS := {
 	# layanan lain
 	"selimut": {"name": "Selimut", "price": 8000, "roles": ["pramugari", "pramugara"], "dur": 1.5, "need": "comfy"},
 	"bantal": {"name": "Bantal", "price": 6000, "roles": ["pramugari", "pramugara"], "dur": 1.2, "need": "comfy"},
-	"koper": {"name": "Bantu bagasi", "price": 10000, "roles": ["bagasi", "pramugara"], "dur": 2.0, "need": "luggage"},
+	"koper": {"name": "Bantu bagasi", "price": 10000, "roles": ["bagasi", "pramugari", "pramugara"], "dur": 2.0, "need": "luggage"},
 	"obat": {"name": "Obat / P3K", "price": 20000, "roles": ["medis"], "dur": 3.5, "need": "sick"},
 	"tiket": {"name": "Tanya tiket", "price": 3000, "roles": ["kondektur", "tiket"], "dur": 1.5},
 }
@@ -160,6 +160,9 @@ const DEFAULT_LOADOUT := {"kopi": 2, "teh": 2, "air": 1, "roti": 1, "snack": 1, 
 const SUITCASES := ["koper_besar", "koper_sedang", "koper_kabin", "koper_kain"]
 const SMALL_BAGS := ["ransel_besar", "ransel_harian", "duffel", "tote", "kardus", "belanja", "kanvas"]
 const BAG_H := {"koper_besar": 92.0, "koper_sedang": 82.0, "koper_kabin": 70.0, "koper_kain": 78.0, "ransel_besar": 50.0, "ransel_harian": 44.0, "duffel": 40.0, "tote": 44.0, "kardus": 40.0, "belanja": 42.0, "kanvas": 36.0, "ransel_anak": 38.0, "selempang": 30.0, "pinggang": 20.0}
+## Job desk pramugari/pramugara (ditampilkan di layar pilih peran)
+const HOST_TASKS := ["Menyapa penumpang yang naik", "Mendorong troli (isi di Gerbong Makan)", "Melayani pesanan makanan & minuman", "Membantu menaikkan koper ke rak", "Menunjukkan kursi penumpang yang bingung", "Darurat: memanggil Petugas Medis / Keamanan"]
+const HOSTS := ["pramugari", "pramugara"]
 const SERVERS := ["pramugari", "pramugara", "restorasi"]
 const REQ_PATIENCE := 26.0     # menit game sebelum penumpang kesal
 const TRASH_CHANCE := 0.010    # peluang per menit per penumpang
@@ -171,7 +174,7 @@ const CREW := {
 	"masinis": {"name": "Masinis", "cat": ["drive"], "lv": 1, "cost": 0, "pay": 0, "max": 1, "auto": true, "desc": "Selalu di kabin lokomotif mengemudikan kereta. Latih masinis agar perjalanan lebih cepat.", "uni": "2f4a7a", "hat": "cap", "hatc": "2f4a7a"},
 	"kondektur": {"name": "Kondektur", "cat": ["ticket", "kacau_tiket"], "lv": 2, "cost": 120000, "pay": 18000, "max": 2, "desc": "Memeriksa tiket keliling gerbong. Menangkap penumpang gelap & pemalsu tiket.", "uni": "34406a", "hat": "peak", "hatc": "c0392b"},
 	"pramugara": {"name": "Pramugara Kereta", "cat": ["serve", "luggage"], "lv": 1, "cost": 90000, "pay": 14000, "max": 4, "desc": "Melayani minuman, camilan, selimut & membantu bagasi.", "uni": "c0533f", "hat": "none"},
-	"pramugari": {"name": "Pramugari Kereta", "cat": ["serve"], "lv": 1, "cost": 90000, "pay": 14000, "max": 4, "desc": "Melayani minuman, camilan, selimut & bantal dengan senyum.", "uni": "d0574a", "hat": "pill", "hatc": "d0574a", "fem": true},
+	"pramugari": {"name": "Pramugari Kereta", "cat": ["serve"], "lv": 1, "cost": 90000, "pay": 14000, "max": 4, "desc": "Menyapa penumpang, mendorong troli & melayani pesanan, membantu koper, menunjukkan kursi, dan memanggil kru lain saat darurat.", "uni": "d0574a", "hat": "pill", "hatc": "d0574a", "fem": true},
 	"restorasi": {"name": "Petugas Restorasi", "cat": ["serve", "food"], "lv": 3, "cost": 140000, "pay": 20000, "max": 3, "post": "makan", "desc": "Mengantar makanan & minuman dari gerbong makan.", "uni": "f0e6d2", "hat": "none", "apron": "6a8f4e"},
 	"koki": {"name": "Koki Kereta", "cat": ["food"], "lv": 3, "cost": 180000, "pay": 26000, "max": 2, "post": "restorasi", "desc": "Hanya bekerja di dapur Gerbong Restorasi / Gerbong Makan: memasak nasi goreng, ayam geprek, mie godog, rendang & cuanki, lalu diantar pelayan. Masakan koki +25%.", "uni": "ffffff", "hat": "chef"},
 	"barista": {"name": "Barista Kereta", "cat": ["coffee"], "lv": 2, "cost": 110000, "pay": 16000, "max": 2, "post": "makan", "desc": "Hanya bekerja di konter Gerbong Makan: menyeduh kopi, teh & es lebih cepat, lalu diantar pelayan. Harga +30%.", "uni": "6b4a35", "hat": "beanie", "hatc": "2d2d2d", "apron": "3a2a1e"},

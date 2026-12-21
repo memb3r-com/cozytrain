@@ -914,6 +914,7 @@ func _sheet_role(title: Label, info: Label, list: VBoxContainer) -> void:
 		if "kacau" in cd.cat: jobs.append("menangani semua pengacau")
 		elif "kacau_tiket" in cd.cat: jobs.append("menangkap penumpang gelap & pemalsu tiket")
 		elif "kacau_bagasi" in cd.cat: jobs.append("menangkap pencuri bagasi & penyelundup")
+		if r in D.HOSTS: jobs = D.HOST_TASKS.map(func(t2): return t2.to_lower())
 		if g.STATION_CREW.has(r): jobs = ["membuat " + ", ".join(g.STATION_CREW[r].map(func(i): return D.ITEMS[i].name.to_lower())) + " di gerbong makan/restorasi"]
 		var desc: String = cd.desc + "\nJob desk: " + ", ".join(jobs)
 		var right := [btn("Dipakai" if cur else "Pilih", D.C_YELLOW if cur else D.C_GREEN, func():

@@ -116,7 +116,7 @@ func _ready() -> void:
 	_clamp_cam()
 	if not S.tut.get("hello", false):
 		S.tut.hello = true
-		banner("Selamat datang, Pramugari! Seret penumpang dari peron ke gerbong.")
+		banner("Selamat datang! Penumpang naik sendiri — sapa mereka, isi troli di Gerbong Makan, lalu layani pesanan.")
 	if _args.has("demo"):
 		_demo()
 	if _args.has("auto"):
@@ -144,6 +144,10 @@ func _ready() -> void:
 		joy = -1.0
 		await get_tree().create_timer(float(_args.get("walkt", "0.7"))).timeout
 		if not _args.has("keepwalk"): joy = 0.0
+	if _args.has("bagdbg"):
+		await get_tree().create_timer(float(_args.bagdbg)).timeout
+		for p in passengers:
+			print("BAG ", p.nm, " ", p.d.get("bag", ""), " up ", p.d.get("bag_up"), " st ", p.d.state, " wi ", p.d.wi, " rack ", Train.rack(int(p.d.wi)), " pos ", p.position, " par ", p.get_parent().name)
 	if _args.has("popup"):
 		ui.popup("Naik Level!", "Naik ke Level 2! +5 Diamond\nTerbuka: Gerbong Bagasi, Gerbong Barang, Kondektur, Barista Kereta, Petugas Keamanan, Petugas Tiket, Upgrade Ekonomi Premium")
 	if _args.has("shot"):
@@ -515,6 +519,8 @@ func _depart() -> void:
 	_hold_p = null
 	S.phase = "run"
 	S.pt = 0.0
+	for p in passengers:
+		p.d.greet = false
 	var left := waiting.size()
 	for p in waiting.duplicate():
 		_plat_leave(p, true)
@@ -618,11 +624,11 @@ func _station_tick(gm: float) -> void:
 		S.tut["warn%d" % S.si] = true
 		if waiting.size() > 0:
 			banner("Kereta segera berangkat! %d penumpang masih menunggu" % waiting.size())
-	# petugas tiket menaikkan penumpang otomatis
-	if (crew_count("tiket") > 0 or _args.has("auto")) and waiting.size() > 0:
+	# penumpang naik sendiri ke gerbong yang sesuai tiketnya (lebih cepat kalau ada petugas tiket)
+	if waiting.size() > 0:
 		_board_t -= gm
 		if _board_t <= 0:
-			_board_t = 1.6
+			_board_t = 0.7 if crew_count("tiket") > 0 else 1.1
 			for p in waiting:
 				if p.is_moving(): continue
 				var wi := best_wagon(p)
@@ -768,15 +774,39 @@ func board(p: Npc, wi: int) -> void:
 	earn(fare, p.position + Vector2(0, -200))
 	S.stats.pass += 1
 	add_xp(2 + _rank_of_wagon(w))
+	p.d.greet = true                     # pramugari menyapa penumpang yang naik
+	var lost := randf() < 0.25           # sebagian penumpang bingung mencari kursi
 	var door := _door_x(wi, p.position.x)
 	p.go([Vector2(door, D.PLATFORM_Y)], func():
 		if not is_instance_valid(p): return
 		p.reparent(root)
 		p.z_index = 3
-		p.go([Vector2(door, D.FLOOR_Y), Vector2(ss[si].fx, D.FLOOR_Y)], func(): _sit(p)))
+		if lost:
+			var lx := clampf(door + (220.0 if door < Train.car_x(wi) + Train.car_w(wi) / 2 else -220.0), Train.car_x(wi) + 60, Train.car_x(wi) + Train.car_w(wi) - 60)
+			p.go([Vector2(door, D.FLOOR_Y), Vector2(lx, D.FLOOR_Y)], func():
+				if not is_instance_valid(p) or p.d.state != "board": return
+				p.d.state = "lost"
+				p.d.lt = 0.0
+				p.bubble = "tanya"
+				p.bubble_t = 0.0)
+		else:
+			p.go([Vector2(door, D.FLOOR_Y), Vector2(ss[si].fx, D.FLOOR_Y)], func(): _sit(p)))
 	if not S.tut.get("board", false):
 		S.tut.board = true
 		banner("Bagus! Penumpang membayar tiket saat naik. Layani pesanannya selama perjalanan.")
+
+
+## Penumpang (yang tadi bingung) berjalan ke kursinya.
+func _go_seat(p: Npc) -> void:
+	if not is_instance_valid(p):
+		return
+	p.d.state = "board"
+	p.bubble = ""
+	p.bubble_t = 0.0
+	var s := _seat_of(p)
+	if s.is_empty():
+		return
+	p.go([Vector2(s.fx, D.FLOOR_Y)], func(): _sit(p))
 
 
 func _door_x(wi: int, near: float) -> float:
@@ -802,6 +832,18 @@ func _sit(p: Npc) -> void:
 	if s.is_empty():
 		return
 	p.d.state = "seated"
+	# tas kecil langsung ditaruh di rak; koper besar perlu dibantu pramugari / porter
+	var bg: String = p.d.get("bag", "")
+	if bg != "" and not p.d.has("bag_up"):
+		p.d.bag_up = not bg.begins_with("koper") or Train.rack(int(p.d.wi)).is_empty()
+		if not p.d.bag_up and p.d.req == "":
+			p.d.req = "koper"
+			p.d.rt = 0.0
+			p.d.rby = null
+			p.d.pby = null
+			p.d.prep = ""
+			p.bubble = "koper"
+			p.bubble_ready = false
 	if s.lie:
 		p.position = s.pos
 		p.facing = 1
@@ -871,6 +913,13 @@ func _tick_passengers(gm: float) -> void:
 	for dd in dmg: dcount[dd.wi] = dcount.get(dd.wi, 0) + 1
 	var is_night := night > 0.6
 	for p in passengers:
+		if p.d.state == "lost":
+			p.d.lt = float(p.d.get("lt", 0.0)) + gm
+			p.bubble_t = clampf(p.d.lt / 20.0, 0, 1)
+			if p.d.lt > 20.0:
+				p.d.mood = clampf(float(p.d.mood) - 10, 0, 100)
+				_go_seat(p)                      # akhirnya mencari kursinya sendiri
+			continue
 		if p.d.state != "seated":
 			continue
 		var wi: int = p.d.wi
@@ -891,6 +940,7 @@ func _tick_passengers(gm: float) -> void:
 			if p.d.rt >= D.REQ_PATIENCE:
 				banner("%s kesal, pesanan %s tidak datang" % [p.nm, D.ITEMS[p.d.req].name])
 				m -= 16
+				if p.d.req == "koper": p.d.bag_up = true      # menaikkan kopernya sendiri
 				_clear_req(p)
 				p.d.cool = 12.0
 		else:
@@ -914,7 +964,6 @@ func _new_req(p: Npc, w: Dictionary) -> void:
 	if has_food(): opts += D.MEALS + D.MEALS.slice(0, 2)
 	if rank >= 3 or w.type == "sleeper": opts += ["selimut", "bantal"]
 	if w.type == "sleeper" and night > 0.5: opts += ["selimut", "bantal", "selimut"]
-	if p.d.lug and randf() < 0.5: opts += ["koper"]
 	if randf() < 0.08: opts += ["tiket"]
 	if p.d.sick and randf() < 0.5: opts = ["obat"]
 	var it: String = opts.pick_random()
@@ -1372,6 +1421,7 @@ func player_can(j: Dictionary) -> bool:
 	var r := prole()
 	var cats := _cats(player)
 	match j.t:
+		"greet", "guide", "call": return r in D.HOSTS
 		"restock": return r in D.SERVERS
 		"req":
 			if STATION_CREW.has(r):
@@ -1393,6 +1443,7 @@ func _who_can(j: Dictionary) -> String:
 	for r in PLAY_ROLES:
 		var ok := false
 		match j.t:
+			"greet", "guide", "call": ok = r in D.HOSTS
 			"req": ok = r in D.ITEMS[j.o.d.req].roles or (j.o.d.get("prep", "") == "ready" and r in ["pramugari", "pramugara", "restorasi"])
 			"trash": ok = "clean" in D.CREW[r].cat
 			"repair": ok = "repair" in D.CREW[r].cat
@@ -1427,6 +1478,9 @@ func action_hint() -> String:
 		return ""
 	match j.t:
 		"restock": return "Isi keranjang"
+		"greet": return "Sapa penumpang"
+		"guide": return "Tunjukkan kursi"
+		"call": return "Panggil " + ("Petugas Medis" if j.o.kind == "pass" else "Keamanan")
 		"req": return "Antar " + D.ITEMS[j.o.d.req].name.to_lower()
 		"prep": return "Buat " + D.ITEMS[j.o.d.req].name.to_lower()
 		"trash": return "Bersihkan"
@@ -1519,9 +1573,33 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 				if needs_cart(p.d.req, pr) and not has_in_cart(n, p.d.req):
 					continue           # ambil dulu di Gerbong Makan
 				var dd := absf(p.position.x - x)
+				if p.d.get("called", false): dd *= 0.2      # dipanggil pramugari: prioritas
 				if dd < bd and dd <= reach:
 					bd = dd
 					best = {"t": "req", "o": p}
+	# tugas pramugari/pramugara: sapa, tunjukkan kursi, panggil kru darurat
+	if role in D.HOSTS:
+		for p in passengers:
+			var px := absf(p.position.x - x)
+			if px > reach: continue
+			if p.d.get("greet", false) and p.d.get("gby") == null and p.d.state in ["board", "seated", "lost"] and p.get_parent() == root:
+				if px * 0.5 < bd:
+					bd = px * 0.5
+					best = {"t": "greet", "o": p}
+			if p.d.state == "lost" and p.d.get("guby") == null:
+				if px * 0.3 < bd:
+					bd = px * 0.3
+					best = {"t": "guide", "o": p}
+			if p.d.req == "obat" and not p.d.get("called", false) and p.d.get("cby") == null and p.d.state == "seated":
+				if px * 0.4 < bd:
+					bd = px * 0.4
+					best = {"t": "call", "o": p}
+		for k in kacau:
+			if not k.d.caught and k.d.claim == null and not k.d.get("called", false) and k.d.get("cby") == null and k.d.get("seen", true):
+				var kx := absf(k.position.x - x)
+				if kx <= reach and kx * 0.6 < bd:
+					bd = kx * 0.6
+					best = {"t": "call", "o": k}
 	# isi keranjang di Gerbong Makan: kalau dekat konter (manual) atau ada pesanan yang barangnya habis
 	if is_server(n) and supply_wagon() > 0 and cart_count(n) < cart_cap(n):
 		var dsx := absf(supply_x() - x)
@@ -1546,7 +1624,7 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 				for c in D.KACAU[k.d.id].by:
 					if c in cats: ok = true
 				if ok:
-					var dd3 := absf(k.position.x - x) * 0.5
+					var dd3 := absf(k.position.x - x) * (0.1 if k.d.get("called", false) else 0.5)
 					if dd3 < bd and absf(k.position.x - x) <= reach:
 						bd = dd3
 						best = {"t": "kacau", "o": k}
@@ -1563,6 +1641,12 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 func _job_valid(j: Dictionary) -> bool:
 	match j.t:
 		"restock": return supply_wagon() > 0
+		"greet": return is_instance_valid(j.o) and passengers.has(j.o) and j.o.d.get("greet", false) and j.o.get_parent() == root
+		"guide": return is_instance_valid(j.o) and passengers.has(j.o) and j.o.d.state == "lost"
+		"call":
+			if not is_instance_valid(j.o) or j.o.d.get("called", false): return false
+			if j.o.kind == "pass": return passengers.has(j.o) and j.o.d.req == "obat"
+			return kacau.has(j.o) and not j.o.d.caught
 		"req": return is_instance_valid(j.o) and j.o.d.req != "" and j.o.d.state == "seated"
 		"prep": return is_instance_valid(j.o) and j.o.d.req != "" and j.o.d.state == "seated" and j.o.d.get("prep", "") == "need"
 		"trash": return trash.has(j.o)
@@ -1573,6 +1657,9 @@ func _job_valid(j: Dictionary) -> bool:
 
 func _claim(j: Dictionary, n: Npc) -> void:
 	match j.t:
+		"greet": j.o.d.gby = n
+		"guide": j.o.d.guby = n
+		"call": j.o.d.cby = n
 		"req": j.o.d.rby = n
 		"prep": j.o.d.pby = n
 		"trash": j.o.claim = n
@@ -1586,6 +1673,9 @@ func _release(n: Npc) -> void:
 	var j: Dictionary = n.job
 	if _job_valid(j):
 		match j.t:
+			"greet", "guide", "call":
+				var key: String = {"greet": "gby", "guide": "guby", "call": "cby"}[j.t]
+				if j.o.d.get(key) == n: j.o.d[key] = null
 			"req":
 				if j.o.d.rby == n: j.o.d.rby = null
 			"prep":
@@ -1604,18 +1694,24 @@ func _job_x(j: Dictionary, n: Npc) -> float:
 	var tx := 0.0
 	match j.t:
 		"restock": tx = supply_x()
+		"greet", "guide", "call": tx = j.o.position.x + (70.0 if n.position.x > j.o.position.x else -70.0)
 		"req": tx = j.o.position.x + (50.0 if n.position.x > j.o.position.x else -50.0)
 		"prep": tx = station_x(n.d.role)
 		"trash": tx = j.o.x + (40.0 if n.position.x > j.o.x else -40.0)
 		"kacau": tx = j.o.position.x + (70.0 if n.position.x > j.o.position.x else -70.0)
 		"repair": tx = j.o.x
-	return tx
+	# kru & pemain tetap di dalam kereta
+	var n_w: int = S.wagons.size()
+	return clampf(tx, Train.car_x(1) + 30.0, Train.car_x(n_w) + Train.car_w(n_w) - 30.0)
 
 
 func _job_dur(j: Dictionary, n: Npc) -> float:
 	var pl := n.kind == "player"
 	match j.t:
 		"restock": return 1.6 if pl else 2.0
+		"greet": return 0.9
+		"guide": return 1.2
+		"call": return 1.0
 		"prep":
 			var it0: String = j.o.d.req
 			return float(D.ITEMS[it0].dur) * (0.6 if n.d.role == "barista" else 0.7) * (0.75 if has_wagon("restorasi") and n.d.role == "koki" else 1.0)
@@ -1654,9 +1750,10 @@ func _start_job(n: Npc, j: Dictionary) -> void:
 		if not _job_valid(j):
 			_release(n)
 			return
-		var o_x: float = j.o.position.x if j.t in ["req", "kacau"] else (n.position.x + 1.0 if j.t in ["prep", "restock"] else j.o.x)
+		var o_x: float = j.o.position.x if j.t in ["req", "kacau", "greet", "guide", "call"] else (n.position.x + 1.0 if j.t in ["prep", "restock"] else j.o.x)
 		n.facing = 1 if o_x > n.position.x else -1
 		n.face = "angry" if j.t == "kacau" else "happy"
+		if j.t == "guide" and is_instance_valid(j.o): j.o.path.clear()
 		n.work(_job_dur(j, n), func(): _finish(n, j)))
 	if n.position.distance_to(Vector2(tx, D.FLOOR_Y)) < 1:
 		pass
@@ -1668,6 +1765,44 @@ func _finish(n: Npc, j: Dictionary) -> void:
 		return
 	var who: String = "Kamu" if n.kind == "player" else D.CREW[n.d.role].name
 	match j.t:
+		"greet":
+			var gp: Npc = j.o
+			gp.d.greet = false
+			gp.d.gby = null
+			gp.d.mood = clampf(float(gp.d.mood) + 8, 0, 100)
+			float_text(gp.global_position + Vector2(0, -230), "Selamat datang!", D.C_PINK)
+			add_xp(1)
+		"guide":
+			var lp: Npc = j.o
+			lp.d.guby = null
+			lp.d.mood = clampf(float(lp.d.mood) + 6, 0, 100)
+			float_text(lp.global_position + Vector2(0, -230), "Kursi Anda di sana", D.C_GREEN)
+			add_xp(2)
+			_go_seat(lp)
+		"call":
+			var o: Npc = j.o
+			o.d.cby = null
+			o.d.called = true
+			var roles: Array = ["medis"] if o.kind == "pass" else []
+			if o.kind != "pass":
+				for r in D.CREW:
+					for c in D.KACAU[o.d.id].by:
+						if c in D.CREW[r].cat and not r in roles: roles.append(r)
+			var found := ""
+			for r in roles:
+				if crew_count(r) > 0:
+					found = D.CREW[r].name
+					break
+			if found != "":
+				banner("%s memanggil %s!" % [who, found])
+			elif o.kind == "pass":
+				# belum ada petugas medis: pertolongan pertama dulu
+				o.d.rt = 0.0
+				o.d.mood = clampf(float(o.d.mood) + 5, 0, 100)
+				banner("Pertolongan pertama diberikan. Rekrut Petugas Medis di Karyawan agar bisa diobati.")
+			else:
+				banner("Belum ada Petugas Keamanan — rekrut di Karyawan untuk menangani %s" % D.KACAU[o.d.id].name)
+			add_xp(2)
 		"restock":
 			var c := cart(n)
 			c.clear()
@@ -1703,6 +1838,8 @@ func _finish(n: Npc, j: Dictionary) -> void:
 			price = roundf(price / 500.0) * 500.0
 			earn(price, p.position + Vector2(0, -230))
 			p.d.mood = clampf(p.d.mood + 14 - p.d.rt * 0.2, 0, 100)
+			if it == "koper":
+				p.d.bag_up = true
 			if it == "obat":
 				p.d.sick = false
 				if has_wagon("penolong"): p.d.mood = clampf(p.d.mood + 10, 0, 100)
@@ -1762,6 +1899,9 @@ func _tick_workers() -> void:
 func _claimed_by_other(j: Dictionary, n: Npc) -> bool:
 	var c = null
 	match j.t:
+		"greet": c = j.o.d.get("gby")
+		"guide": c = j.o.d.get("guby")
+		"call": c = j.o.d.get("cby")
 		"req":
 			c = j.o.d.rby
 			if c == null: c = j.o.d.get("pby")
@@ -1772,6 +1912,10 @@ func _claimed_by_other(j: Dictionary, n: Npc) -> bool:
 
 
 func player_do(j: Dictionary) -> void:
+	# pramugari tidak mengobati / menangkap sendiri: memanggil kru yang tepat
+	if prole() in D.HOSTS and ((j.t == "req" and j.o.d.req == "obat") or j.t == "kacau"):
+		if not j.o.d.get("called", false):
+			j = {"t": "call", "o": j.o}
 	if not player_can(j):
 		var who := _who_can(j)
 		toast("Bukan tugas %s%s" % [D.CREW[prole()].name, (" — itu tugas " + who) if who != "" else ""])
@@ -2260,6 +2404,13 @@ func _move_seat(p: Npc, wi: int) -> void:
 
 func _tap(wp: Vector2) -> void:
 	var lp := wp - root.position
+	for p0 in passengers:
+		if p0.d.state == "lost" and (p0.hit(wp) or p0.hit_bubble(wp)):
+			player_do({"t": "guide", "o": p0})
+			return
+		if p0.d.get("greet", false) and prole() in D.HOSTS and p0.hit(wp) and p0.d.req == "":
+			player_do({"t": "greet", "o": p0})
+			return
 	for p in passengers:
 		if p.d.req != "" and p.hit_bubble(lp + root.position):
 			player_do({"t": "req", "o": p})
@@ -2441,6 +2592,7 @@ func _shot_after(sec: float) -> void:
 			break
 	if _args.has("camx"):
 		cam.position.x = float(_args.camx)
+		cam_follow = false
 	if _args.has("zoom"):
 		var z := float(_args.zoom)
 		cam.zoom = Vector2(z, z)
