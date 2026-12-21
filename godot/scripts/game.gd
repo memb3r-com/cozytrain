@@ -275,7 +275,7 @@ func _process(dt: float) -> void:
 	night = _night_f(S.min)
 	cmod.color = Color.WHITE.lerp(Color(0.42, 0.46, 0.68), night * 0.85)
 	for lt in lights:
-		lt.energy = night * 1.1
+		lt.energy = night * 0.65
 	cam.position.y = lerpf(cam.position.y, _cam_y(), clampf(dt * 2.0, 0, 1))
 	root.position.y = sin(Time.get_ticks_msec() / 90.0) * 1.6 * clampf(vel() / 900.0, 0, 1)
 	if S.phase == "run":
