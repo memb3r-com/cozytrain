@@ -45,9 +45,17 @@ hm = json.load(open(os.path.join(G, "assets/station/stations.json")))["halte"]
 hk = 600 / hm["h"]
 lx = 1620 + (W - 1920) // 2 - hm["w"] * hk / 2 + hm["label"][0] * hk
 ly = PT + 20 - 600 + hm["label"][1] * hk
-fl = ImageFont.truetype(FONT, 36)
+lb = hm["label"]
+fsz = 40
+fl = ImageFont.truetype(FONT, fsz)
+while d.textlength("COZY TRAIN", font=fl) > lb[5] * hk and fsz > 10:
+    fsz -= 1
+    fl = ImageFont.truetype(FONT, fsz)
 lw = d.textlength("COZY TRAIN", font=fl)
-d.text((lx - lw / 2, ly - 22), "COZY TRAIN", font=fl, fill=(90, 58, 36))
+layer = Image.new("RGBA", (int(lw) + 40, fsz * 2), (0, 0, 0, 0))
+ImageDraw.Draw(layer).text((20, fsz * 0.35), "COZY TRAIN", font=fl, fill=(90, 58, 36))
+layer = layer.rotate(-lb[4], resample=Image.BICUBIC, expand=True)
+img.alpha_composite(layer, (int(lx - layer.width / 2), int(ly - layer.height / 2)))
 put("lampu", 640 + (W - 1920) // 2, PT + 40, 330)
 put("lampu", 1290 + (W - 1920) // 2, PT + 40, 330)
 

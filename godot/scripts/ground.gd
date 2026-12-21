@@ -93,26 +93,25 @@ func _prop(n: String, x: float, base: float, sc: float, l: float, r: float) -> v
 
 
 func _label(lb: Array, p: Vector2, sc: float, w: float) -> void:
+	# lb = [x, y tengah, tinggi huruf, baris, miring (derajat), lebar maks] (px gambar, lihat tools/crop_station.py)
 	var f: Font = g.font_b
 	var nm: String = g.station_name().trim_prefix("Stasiun ").trim_prefix("stasiun ")
 	var c := p + Vector2(float(lb[0]), float(lb[1])) * sc
-	var fs := int(float(lb[2]) * sc * 1.15)
+	var fs := int(float(lb[2]) * sc * 1.1)
+	var ang := deg_to_rad(float(lb[4])) if lb.size() > 4 else 0.0
+	var maxw: float = (float(lb[5]) if lb.size() > 5 else w * 0.6 / sc) * sc
 	var col := Color("5a3a24")
-	if int(lb[3]) == 2:
-		var lines := ["STASIUN", nm.to_upper()]
-		for k in 2:
-			var size := fs
-			while size > 10 and f.get_string_size(lines[k], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > w * 0.62:
-				size -= 2
-			var tw := f.get_string_size(lines[k], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-			draw_string(f, Vector2(c.x - tw / 2, c.y + (k - 0.5) * fs * 1.15 + size * 0.36), lines[k], HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
-	else:
-		var t := "STASIUN " + nm.to_upper()
-		var size2 := fs
-		while size2 > 10 and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size2).x > 175 * sc:
-			size2 -= 2
-		var tw2 := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, size2).x
-		draw_string(f, Vector2(c.x - tw2 / 2, c.y + size2 * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, size2, col)
+	var lines: Array = ["STASIUN", nm.to_upper()] if int(lb[3]) == 2 else ["STASIUN " + nm.to_upper()]
+	draw_set_transform(c, ang, Vector2.ONE)
+	var n := lines.size()
+	for k in n:
+		var size := fs
+		while size > 8 and f.get_string_size(lines[k], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > maxw:
+			size -= 1
+		var tw := f.get_string_size(lines[k], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var y := (k - (n - 1) / 2.0) * fs * 1.15 + size * 0.36
+		draw_string(f, Vector2(-tw / 2, y), lines[k], HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_near(L: float, R: float, l: float, r: float) -> void:

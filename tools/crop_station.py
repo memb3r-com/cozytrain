@@ -28,9 +28,11 @@ ITEMS = {
     "loket": ("loket", (36, 322, 830, 860), False),
 }
 # tulisan "STASIUN BUNGA" yang dihapus: (x0,y0,x1,y1) di gambar sumber
-TEXT = {"halte": (496, 362, 668, 408), "papan_nama": (158, 218, 302, 288)}
+TEXT = {"halte": (496, 366, 668, 410), "papan_nama": (158, 218, 302, 288)}
+# area tulisan miring di papan halte: ditimpa warna krem papan (lebih bersih daripada inpaint)
+FILL = {"halte": [(498, 364), (668, 382), (668, 414), (498, 397)]}
 # titik tengah area tulisan (koordinat sumber) & tinggi huruf, dipakai game untuk menulis nama
-LABEL = {"halte": [582, 385, 30, 1], "papan_nama": [231, 252, 26, 2]}
+LABEL = {"halte": [583, 390, 30, 1, 6.3, 150], "papan_nama": [231, 252, 26, 2, 0.0, 120]}
 
 
 def remove_text(img, box):
@@ -42,6 +44,19 @@ def remove_text(img, box):
     m[y0:y1, x0:x1] = dark.astype(np.uint8) * 255
     m = cv2.dilate(m, np.ones((3, 3), np.uint8), iterations=2)
     return cv2.inpaint(a, m, 5, cv2.INPAINT_TELEA)
+
+
+def fill_poly(img, poly):
+    a = img.copy()
+    m = np.zeros(a.shape[:2], np.uint8)
+    cv2.fillPoly(m, [np.array(poly, np.int32)], 255)
+    px = a[m > 0].astype(int)
+    light = px[px.sum(1) > 600]
+    col = np.median(light, 0)
+    soft = cv2.GaussianBlur(m.astype(np.float32) / 255.0, (5, 5), 1.2)[:, :, None]
+    noise = np.random.default_rng(1).normal(0, 2.0, a.shape)
+    fillc = np.clip(col + noise, 0, 255)
+    return (a * (1 - soft) + fillc * soft).astype(np.uint8)
 
 
 def cutout(img, box, enclosed):
@@ -87,14 +102,17 @@ for name, (f, box, enc) in ITEMS.items():
     if f not in srcs:
         srcs[f] = np.asarray(Image.open(os.path.join(SRC, f + ".jpg")).convert("RGB"))
     img = srcs[f]
-    if name in TEXT:
+    if name in FILL:
+        img = fill_poly(img, FILL[name])
+    elif name in TEXT:
         img = remove_text(img, TEXT[name])
     out, (ox, oy) = cutout(img, box, enc)
     Image.fromarray(out, "RGBA").save(os.path.join(OUT, name + ".png"))
     m = {"w": int(out.shape[1]), "h": int(out.shape[0])}
     if name in LABEL:
-        lx, ly, lh, lines = LABEL[name]
-        m["label"] = [float(lx - ox), float(ly - oy), float(lh), int(lines)]
+        lx, ly, lh, lines, ang, maxw = LABEL[name]
+        # [x, y tengah tulisan, tinggi huruf, jumlah baris, kemiringan (derajat), lebar maks] dalam px gambar
+        m["label"] = [float(lx - ox), float(ly - oy), float(lh), int(lines), float(ang), float(maxw)]
     meta[name] = m
     print(name, m)
 json.dump(meta, open(os.path.join(OUT, "stations.json"), "w"), indent=1)
