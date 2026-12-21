@@ -664,7 +664,8 @@ func _sit(p: Npc) -> void:
 		p.facing = 1
 		p.set_pose("lie")
 	else:
-		p.position = s.pos
+		# sprite ilustrasi duduk sudah berikut kursinya → kaki kursi di lantai booth
+		p.position = s.pos if p.art == "" else Vector2(s.pos.x - s.dir * 6, D.WALL_BOT + 26)
 		p.facing = s.dir
 		p.set_pose("sit")
 	p.z_index = 1

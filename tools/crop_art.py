@@ -82,7 +82,11 @@ def main():
             box = (max(bx0 - pad, 0), max(by0 - pad, 0), min(bx1 + pad, fg.shape[1]), min(by1 + pad, fg.shape[0]))
             out = spr.crop(box)
             out.save(os.path.join(OUT, role, POSES[j] + ".png"))
-            info[POSES[j]] = {"ax": round(float(anchor_x - box[0]), 1), "ay": round(float(foot - box[1]), 1), "w": int(out.width), "h": int(out.height)}
+            if POSES[j] in ("tidur",):
+                anchor_use = (box[0] + box[2]) / 2
+            else:
+                anchor_use = anchor_x
+            info[POSES[j]] = {"ax": round(float(anchor_use - box[0]), 1), "ay": round(float(foot - box[1]), 1), "w": int(out.width), "h": int(out.height)}
         meta[role] = info
         print(role, info["diam"])
     json.dump(meta, open(os.path.join(OUT, "anchors.json"), "w"), indent=1)

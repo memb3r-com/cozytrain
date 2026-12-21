@@ -23,6 +23,7 @@ var art := ""              # peran yang punya sprite ilustrasi (assets/chars/<pe
 var _t := 0.0
 var _wave_t := 0.0
 var _idle_wave := randf_range(6, 14)
+var _idle_pose := "jalan2"
 
 const ART_H := 168.0       # tinggi berdiri sprite ilustrasi di dunia
 static var ART := {}
@@ -35,6 +36,8 @@ static func art_role(L: Dictionary) -> String:
 		if f:
 			ART = JSON.parse_string(f.get_as_text())
 		if ART.is_empty(): ART = {"_": {}}
+	if L.get("art", "") != "" and ART.has(L.art):
+		return L.art
 	var r: String = L.get("role", "")
 	if r == "pramugari": r = "pemain"
 	return r if ART.has(r) and L.get("kacau", "") == "" else ""
@@ -78,7 +81,7 @@ func setup(p_game, p_kind: String, look: Dictionary, p_name := "") -> void:
 
 
 func _art_pose() -> String:
-	if _wave_t > 0 and pose == "stand": return "jalan2"
+	if _wave_t > 0 and pose == "stand": return _idle_pose
 	match pose:
 		"walk": return "jalan1" if _frame == 0 else "diam"
 		"work": return "marah" if face == "angry" else "bekerja"
@@ -97,7 +100,7 @@ func _refresh() -> void:
 	if art != "":
 		var ap := _art_pose()
 		var a: Dictionary = ART[art][ap]
-		var sc := _art_scale()
+		var sc := _art_scale() * (1.3 if ap == "tidur" else 1.0)
 		spr.texture = art_tex(art, ap)
 		spr.scale = Vector2(sc * facing, sc)
 		spr.position = Vector2(-float(a.ax) * sc * facing, -float(a.ay) * sc)
@@ -219,12 +222,13 @@ func _animate(dt: float) -> void:
 			pivot.position.y = 0
 			pivot.rotation = 0
 			pivot.scale = Vector2(1, 1.0 + 0.012 * sin(_t * 2.4))
-	# kru yang menganggur sesekali melambai ke penumpang
-	if kind == "crew" and pose == "stand" and path.is_empty() and not busy:
+	# kru yang menganggur sesekali melambai; penumpang di peron melambai / memanggil petugas
+	if (kind == "crew" or (kind == "pass" and d.get("state", "") == "plat")) and pose == "stand" and path.is_empty() and not busy and face != "angry":
 		_idle_wave -= dt
 		if _idle_wave <= 0 and _wave_t <= 0:
-			_wave_t = 1.4
-			_idle_wave = randf_range(8, 18)
+			_wave_t = 1.4 if kind == "crew" else 1.8
+			_idle_pose = "jalan2" if (kind == "crew" or randf() < 0.5) else "bekerja"
+			_idle_wave = randf_range(8, 18) if kind == "crew" else randf_range(4, 10)
 			_refresh()
 	if _wave_t > 0:
 		_wave_t -= dt
@@ -236,7 +240,7 @@ func _animate(dt: float) -> void:
 func _top() -> float:
 	if art != "":
 		var ap := _art_pose()
-		return -float(ART[art][ap]["ay"]) * _art_scale() - 6.0
+		return -float(ART[art][ap]["ay"]) * _art_scale() * (1.3 if ap == "tidur" else 1.0) - 6.0
 	var top := -186.0 * K
 	if pose == "sit": top = -112.0 * K
 	if pose == "lie": top = -58.0

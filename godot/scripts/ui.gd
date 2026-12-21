@@ -653,7 +653,7 @@ func _sheet_wagon(title: Label, info: Label, list: VBoxContainer, idx: int) -> v
 				var st := "Mood %d%%" % int(p.d.mood)
 				if p.d.req != "": st += " · minta " + D.ITEMS[p.d.req].name
 				st += " · turun %d stasiun lagi" % int(p.d.legs)
-				_row(list, Spr.tex(p.L, "stand", 0, p.face), p.nm, st, [])
+				_row(list, Npc.art_tex(p.art, "diam") if p.art != "" else Spr.tex(p.L, "stand", 0, p.face), p.nm, st, [])
 
 
 # ---------- Gerbong (beli)

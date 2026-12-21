@@ -46,9 +46,9 @@ const ROUTES := [
 # ---------------------------------------------------------------- tipe layanan penumpang (tangga upgrade)
 ## seats: jumlah kursi, fare: tarif per ruas, comfort: bonus mood, mess: peluang buang sampah
 const TIERS := {
-	"eko": {"name": "Ekonomi", "seats": 12, "fare": 8000, "comfort": 0, "mess": 1.0, "up": 0, "lv": 1, "col": "c98f5e", "seat": "b8503f"},
-	"ekoprem": {"name": "Ekonomi Premium", "seats": 12, "fare": 12000, "comfort": 5, "mess": 0.85, "up": 150000, "lv": 2, "col": "c98f5e", "seat": "3f7f7a"},
-	"bisnis": {"name": "Bisnis", "seats": 10, "fare": 22000, "comfort": 10, "mess": 0.7, "up": 450000, "lv": 4, "col": "b9835a", "seat": "c96a5a"},
+	"eko": {"name": "Ekonomi", "seats": 10, "fare": 8000, "comfort": 0, "mess": 1.0, "up": 0, "lv": 1, "col": "c98f5e", "seat": "9b8573"},
+	"ekoprem": {"name": "Ekonomi Premium", "seats": 10, "fare": 12000, "comfort": 5, "mess": 0.85, "up": 150000, "lv": 2, "col": "c98f5e", "seat": "7f8f7a"},
+	"bisnis": {"name": "Bisnis", "seats": 8, "fare": 22000, "comfort": 10, "mess": 0.7, "up": 450000, "lv": 4, "col": "b9835a", "seat": "c96a5a"},
 	"eksekutif": {"name": "Eksekutif", "seats": 8, "fare": 38000, "comfort": 16, "mess": 0.55, "up": 1100000, "lv": 7, "col": "a87550", "seat": "8a5a9e"},
 	"luxury": {"name": "Luxury", "seats": 6, "fare": 80000, "comfort": 25, "mess": 0.4, "up": 2800000, "lv": 11, "col": "8f5d3f", "seat": "c9a14a"},
 }
@@ -57,8 +57,8 @@ const TIER_ORDER := ["eko", "ekoprem", "bisnis", "eksekutif", "luxury"]
 ## Layanan khusus = gerbong penumpang dengan tata letak sendiri (tidak ikut tangga upgrade).
 const SPECIAL := {
 	"sleeper": {"name": "Sleeper", "seats": 6, "fare": 60000, "comfort": 22, "mess": 0.5, "col": "7b6aa8", "seat": "f0e2c0"},
-	"panoramic": {"name": "Panoramic", "seats": 10, "fare": 50000, "comfort": 20, "mess": 0.5, "col": "6aa3c8", "seat": "f2a65a"},
-	"wisata": {"name": "Wisata", "seats": 12, "fare": 42000, "comfort": 18, "mess": 0.6, "col": "86b56a", "seat": "e98a6a"},
+	"panoramic": {"name": "Panoramic", "seats": 8, "fare": 50000, "comfort": 20, "mess": 0.5, "col": "6aa3c8", "seat": "f2a65a"},
+	"wisata": {"name": "Wisata", "seats": 10, "fare": 42000, "comfort": 18, "mess": 0.6, "col": "86b56a", "seat": "e98a6a"},
 }
 
 # ---------------------------------------------------------------- jenis gerbong

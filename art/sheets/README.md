@@ -13,4 +13,4 @@ Membuat ulang sheet: `godot --path godot -- --fresh --sheets=/tmp/sheets` lalu `
 
 ## Sprite ilustrasi kru (dipakai di game)
 
-Sheet asli ada di `art/source/sheet_<peran>.jpg` (12 karakter: pemain, masinis, kondektur, pramugara, restorasi, koki, barista, kebersihan, keamanan, teknisi, bagasi, medis). `python3 tools/crop_art.py` memotong tiap pose jadi PNG transparan di `godot/assets/chars/<peran>/` beserta titik kaki di `anchors.json`. Pramugari Kereta memakai sprite pemain. Petugas Tiket, penumpang & pengacau masih memakai gambar kode sampai sheet-nya ada.
+Sheet asli ada di `art/source/sheet_<peran>.jpg` (12 karakter: pemain, masinis, kondektur, pramugara, restorasi, koki, barista, kebersihan, keamanan, teknisi, bagasi, medis). `python3 tools/crop_art.py` memotong tiap pose jadi PNG transparan di `godot/assets/chars/<peran>/` beserta titik kaki di `anchors.json`. Pramugari Kereta memakai sprite pemain. Penumpang memakai 4 sprite (wanita, pria, kakek, nenek; folder penumpang_*). Petugas Tiket & pengacau masih memakai gambar kode sampai sheet-nya ada.

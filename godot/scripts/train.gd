@@ -65,16 +65,16 @@ static func seats(i: int, w: Dictionary) -> Array:
 		var bw2 := inner / float(bays)
 		for b in bays:
 			var bx := x0 + D.DOOR + bw2 * b
-			var a := bx + bw2 * 0.17
-			var c := bx + bw2 * 0.83
+			var a := bx + bw2 * 0.24
+			var c := bx + bw2 * 0.76
 			out.append({"pos": Vector2(a, D.SEAT_Y), "fx": a + 30, "lie": false, "dir": 1, "pref": b % 2 == 0 or bays <= 4})
 			out.append({"pos": Vector2(c, D.SEAT_Y), "fx": c - 30, "lie": false, "dir": -1, "pref": b % 2 == 1 or bays <= 4})
 	elif k == "makan":
 		var bw3 := (car_w(i) - D.DOOR * 2 - 380) / 3.0
 		for t in 3:
 			var bx2 := x0 + D.DOOR + 380 + bw3 * t
-			out.append({"pos": Vector2(bx2 + bw3 * 0.17, D.SEAT_Y), "fx": bx2 + bw3 * 0.17 + 30, "lie": false, "dir": 1, "pref": true})
-			out.append({"pos": Vector2(bx2 + bw3 * 0.83, D.SEAT_Y), "fx": bx2 + bw3 * 0.83 - 30, "lie": false, "dir": -1, "pref": true})
+			out.append({"pos": Vector2(bx2 + bw3 * 0.24, D.SEAT_Y), "fx": bx2 + bw3 * 0.24 + 30, "lie": false, "dir": 1, "pref": true})
+			out.append({"pos": Vector2(bx2 + bw3 * 0.76, D.SEAT_Y), "fx": bx2 + bw3 * 0.76 - 30, "lie": false, "dir": -1, "pref": true})
 	return out
 
 
@@ -438,33 +438,47 @@ func _booths(i: int, w: Dictionary) -> void:
 		var a: Vector2 = ss[n].pos
 		var b: Vector2 = ss[n + 1].pos
 		# sandaran tinggi (bangku kiri menghadap kanan → sandaran di kirinya)
-		for side in [[a, -1], [b, 1]]:
+		for side in [[a, -1, n], [b, 1, n + 1]]:
 			var p: Vector2 = side[0]
 			var sd: int = side[1]
-			var bh := 118.0 if not single else 96.0
-			var bwid := 30.0 if not single else 40.0
-			var bx := p.x + sd * 18 - (0.0 if sd == 1 else bwid)
-			var back := Rect2(bx, p.y - bh, bwid, bh + 14)
-			_rr4(back, c, 16, 16, 4, 4, D.C_LINE, 3)
-			draw_rect(Rect2(bx + 5, p.y - bh + 14, bwid - 10, 4), c.lightened(0.12))
-			draw_line(Vector2(bx + bwid / 2, p.y - bh + 24), Vector2(bx + bwid / 2, p.y - 6), c.darkened(0.15), 3)
-			if single:
-				_rr(Rect2(bx + 6, p.y - bh + 8, bwid - 12, 20), Color("fff4dc"), 8)
-			# dudukan ke arah depan (di bawah paha)
-			var sx0 := minf(p.x + sd * 20, p.x - sd * 30)
-			var sx1 := maxf(p.x + sd * 20, p.x - sd * 30)
-			draw_rect(Rect2(sx0 + 2, p.y + 10, sx1 - sx0 - 4, D.WALL_BOT + 24 - p.y - 10), WOOD)
-			draw_rect(Rect2(sx0 + 2, D.WALL_BOT + 20, sx1 - sx0 - 4, 5), WOOD_D)
-			_rr(Rect2(sx0, p.y - 4, sx1 - sx0, 18), c.lightened(0.06), 8, D.C_LINE, 3)
+			var who = g.seat_occ.get("%d:%d" % [i, side[2]])
+			if who != null and is_instance_valid(who) and who.art != "" and who.d.get("state", "") == "seated":
+				continue     # kursi digambar oleh sprite penumpang ilustrasi
+			_train_seat(p, sd, c, single)
 		# meja
 		var mx := (a.x + b.x) / 2.0
-		var tw := (b.x - a.x) * 0.5
+		var tw := (b.x - a.x) * 0.42
 		_rr(Rect2(mx - tw / 2, 600, tw, 12), Color("c48e5e"), 5, D.C_LINE, 3)
 		draw_line(Vector2(mx, 612), Vector2(mx, D.WALL_BOT + 26), Color("8a8f96"), 5)
 		_rr(Rect2(mx - 22, D.WALL_BOT + 22, 44, 6), Color("8a8f96"), 3)
 		if single:
 			draw_line(Vector2(mx, 600), Vector2(mx, 572), Color("c9a14a"), 3)
 			draw_colored_polygon(PackedVector2Array([Vector2(mx - 14, 574), Vector2(mx + 14, 574), Vector2(mx + 8, 556), Vector2(mx - 8, 556)]), Color("fff0c0"))
+
+
+## Kursi kereta bergaya sama dengan kursi di sprite penumpang: sandaran + bantal kepala, dudukan, kaki besi.
+func _train_seat(p: Vector2, sd: int, c: Color, single: bool) -> void:
+	var fy := D.WALL_BOT + 26.0           # lantai booth
+	var bw := 30.0 if not single else 38.0
+	var bx := p.x + sd * 26 - (0.0 if sd == 1 else bw)
+	var top := fy - 118.0
+	# sandaran sedikit miring
+	var back := PackedVector2Array([Vector2(bx, top + 26), Vector2(bx + bw, top + 22), Vector2(bx + bw + sd * -2, fy - 46), Vector2(bx + sd * -2, fy - 46)])
+	draw_colored_polygon(back, c)
+	var bo := back.duplicate()
+	bo.append(back[0])
+	draw_polyline(bo, D.C_LINE, 3, true)
+	# bantal kepala
+	_rr(Rect2(bx - 2, top, bw + 4, 26), c.lightened(0.08), 10, D.C_LINE, 3)
+	draw_line(Vector2(bx + bw / 2, top + 36), Vector2(bx + bw / 2, fy - 54), c.darkened(0.15), 3)
+	# dudukan ke depan
+	var sx0 := minf(p.x + sd * 22, p.x - sd * 34)
+	var sx1 := maxf(p.x + sd * 22, p.x - sd * 34)
+	_rr(Rect2(sx0, fy - 50, sx1 - sx0, 18), c.lightened(0.05), 8, D.C_LINE, 3)
+	# kaki besi
+	var mx := (sx0 + sx1) / 2.0
+	_rr(Rect2(mx - 12, fy - 34, 24, 26), Color("8a9098"), 4, D.C_LINE, 2)
+	_rr(Rect2(mx - 26, fy - 10, 52, 10), Color("6e747c"), 4, D.C_LINE, 2)
 
 
 func _table_items(i: int, mx: float, tw: float, n: int) -> void:
@@ -546,7 +560,7 @@ func _car_mid(i: int, w: Dictionary) -> void:
 		var ss := seats(i, w)
 		for n in range(0, ss.size(), 2):
 			var mx: float = (ss[n].pos.x + ss[n + 1].pos.x) / 2.0
-			var tw: float = (ss[n + 1].pos.x - ss[n].pos.x) * 0.5
+			var tw: float = (ss[n + 1].pos.x - ss[n].pos.x) * 0.42
 			_table_items(i, mx, tw, n)
 
 

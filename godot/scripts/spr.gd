@@ -29,7 +29,13 @@ static func random_look(role := "", kacau := "") -> Dictionary:
 	if role == "pemain": fem = true
 	var styles := ["bob", "long", "bun", "pony"] if fem else ["short", "side", "curly", "short"]
 	if age == "old" and not fem and randf() < 0.4: styles = ["bald"]
+	var art := ""
+	if role == "" and kacau == "":
+		# penumpang memakai sprite ilustrasi (4 karakter); anak-anak belum punya gambar → dewasa
+		if age == "old": art = "penumpang_nenek" if fem else "penumpang_kakek"
+		else: art = "penumpang_wanita" if fem else "penumpang_pria"
 	return {
+		"art": art,
 		"skin": D.SKINS.pick_random(), "hair": ("c9c4bc" if age == "old" else D.HAIRS.pick_random()),
 		"style": styles.pick_random(), "shirt": D.SHIRTS.pick_random(), "pants": D.PANTS.pick_random(),
 		"fem": fem, "age": age, "glasses": (age == "old" and randf() < 0.6) or randf() < 0.12,
