@@ -126,21 +126,40 @@ const START_DIA := 25
 # ---------------------------------------------------------------- pesanan penumpang
 ## roles: kru yang bisa melayani. need: syarat gerbong. dur: detik nyata pengerjaan.
 const ITEMS := {
-	"kopi": {"name": "Kopi hangat", "price": 15000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 2.5},
-	"teh": {"name": "Teh manis", "price": 10000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 2.0},
-	"air": {"name": "Air mineral", "price": 5000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.2},
-	"roti": {"name": "Roti", "price": 12000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.5},
-	"nasi": {"name": "Nasi goreng", "price": 32000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 4.5, "need": "food"},
-	"sup": {"name": "Sup hangat", "price": 26000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 4.0, "need": "food"},
+	# minuman (barista bisa menyeduh kopi, teh & es)
+	"teh": {"name": "Teh Manis Hangat", "price": 10000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.6, "kind": "minum"},
+	"kopi": {"name": "Kopi Susu Panas", "price": 15000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.8, "kind": "minum"},
+	"air": {"name": "Air Mineral", "price": 5000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.0, "kind": "minum"},
+	"tehkotak": {"name": "Teh Kemasan", "price": 8000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.0, "kind": "minum"},
+	"es": {"name": "Es Jeruk / Kopi Dingin", "price": 15000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.6, "kind": "minum"},
+	# camilan
+	"roti": {"name": "Roti / Pastry", "price": 12000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.2, "kind": "camilan"},
+	"snack": {"name": "Popcorn / Snack Box", "price": 14000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.2, "kind": "camilan"},
+	"gorengan": {"name": "Gorengan Box", "price": 10000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.2, "kind": "camilan"},
+	"miecup": {"name": "Mie Instan Cup", "price": 14000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.5, "kind": "camilan"},
+	"kue": {"name": "Kue Tradisional", "price": 13000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 1.2, "kind": "camilan"},
+	# makanan berat (koki memasak di dapur Gerbong Makan / Restorasi)
+	"nasi": {"name": "Nasi Goreng Parahyangan", "price": 32000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 2.2, "need": "food", "kind": "makan"},
+	"geprek": {"name": "Nasi Ayam Geprek", "price": 30000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 2.2, "need": "food", "kind": "makan"},
+	"sup": {"name": "Mie Godog Jawa", "price": 26000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 2.2, "need": "food", "kind": "makan"},
+	"rendang": {"name": "Nasi Rendang Padang", "price": 38000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 2.2, "need": "food", "kind": "makan"},
+	"cuanki": {"name": "Cuanki / Bakso Instan", "price": 22000, "roles": ["pramugari", "pramugara", "restorasi"], "dur": 2.0, "need": "food", "kind": "makan"},
+	# layanan lain
 	"selimut": {"name": "Selimut", "price": 8000, "roles": ["pramugari", "pramugara"], "dur": 1.5, "need": "comfy"},
 	"bantal": {"name": "Bantal", "price": 6000, "roles": ["pramugari", "pramugara"], "dur": 1.2, "need": "comfy"},
 	"koper": {"name": "Bantu bagasi", "price": 10000, "roles": ["bagasi", "pramugara"], "dur": 2.0, "need": "luggage"},
 	"obat": {"name": "Obat / P3K", "price": 20000, "roles": ["medis"], "dur": 3.5, "need": "sick"},
 	"tiket": {"name": "Tanya tiket", "price": 3000, "roles": ["kondektur", "tiket"], "dur": 1.5},
 }
-## Keranjang/troli pelayan: makanan & minuman diambil dulu di Gerbong Makan, baru diantar.
-const CART_ITEMS := ["kopi", "teh", "air", "roti", "nasi", "sup"]
-const CART_EACH := 2            # isi tiap jenis saat mengisi keranjang
+## Menu troli: diambil di Gerbong Makan sesuai isi troli yang kamu atur, lalu diantar ke penumpang.
+const CART_ITEMS := ["teh", "kopi", "air", "tehkotak", "es", "roti", "snack", "gorengan", "miecup", "kue", "nasi", "geprek", "sup", "rendang", "cuanki"]
+const MEALS := ["nasi", "geprek", "sup", "rendang", "cuanki"]
+const TROLLEY_CAP := 9          # 3 rak x 3 tempat
+const DEFAULT_LOADOUT := {"kopi": 2, "teh": 2, "air": 1, "roti": 1, "snack": 1, "nasi": 1, "sup": 1}
+## Bawaan penumpang (assets/bags): tinggi di dunia game
+const SUITCASES := ["koper_besar", "koper_sedang", "koper_kabin", "koper_kain"]
+const SMALL_BAGS := ["ransel_besar", "ransel_harian", "duffel", "tote", "kardus", "belanja", "kanvas"]
+const BAG_H := {"koper_besar": 92.0, "koper_sedang": 82.0, "koper_kabin": 70.0, "koper_kain": 78.0, "ransel_besar": 50.0, "ransel_harian": 44.0, "duffel": 40.0, "tote": 44.0, "kardus": 40.0, "belanja": 42.0, "kanvas": 36.0, "ransel_anak": 38.0, "selempang": 30.0, "pinggang": 20.0}
 const SERVERS := ["pramugari", "pramugara", "restorasi"]
 const REQ_PATIENCE := 26.0     # menit game sebelum penumpang kesal
 const TRASH_CHANCE := 0.010    # peluang per menit per penumpang
@@ -154,8 +173,8 @@ const CREW := {
 	"pramugara": {"name": "Pramugara Kereta", "cat": ["serve", "luggage"], "lv": 1, "cost": 90000, "pay": 14000, "max": 4, "desc": "Melayani minuman, camilan, selimut & membantu bagasi.", "uni": "c0533f", "hat": "none"},
 	"pramugari": {"name": "Pramugari Kereta", "cat": ["serve"], "lv": 1, "cost": 90000, "pay": 14000, "max": 4, "desc": "Melayani minuman, camilan, selimut & bantal dengan senyum.", "uni": "d0574a", "hat": "pill", "hatc": "d0574a", "fem": true},
 	"restorasi": {"name": "Petugas Restorasi", "cat": ["serve", "food"], "lv": 3, "cost": 140000, "pay": 20000, "max": 3, "post": "makan", "desc": "Mengantar makanan & minuman dari gerbong makan.", "uni": "f0e6d2", "hat": "none", "apron": "6a8f4e"},
-	"koki": {"name": "Koki Kereta", "cat": ["food"], "lv": 3, "cost": 180000, "pay": 26000, "max": 2, "post": "restorasi", "desc": "Hanya bekerja di dapur Gerbong Restorasi / Gerbong Makan: memasak nasi goreng & sup, lalu diantar pelayan. Masakan koki +25%.", "uni": "ffffff", "hat": "chef"},
-	"barista": {"name": "Barista Kereta", "cat": ["coffee"], "lv": 2, "cost": 110000, "pay": 16000, "max": 2, "post": "makan", "desc": "Hanya bekerja di konter Gerbong Makan: menyeduh kopi & teh lebih cepat, lalu diantar pelayan. Harga +30%.", "uni": "6b4a35", "hat": "beanie", "hatc": "2d2d2d", "apron": "3a2a1e"},
+	"koki": {"name": "Koki Kereta", "cat": ["food"], "lv": 3, "cost": 180000, "pay": 26000, "max": 2, "post": "restorasi", "desc": "Hanya bekerja di dapur Gerbong Restorasi / Gerbong Makan: memasak nasi goreng, ayam geprek, mie godog, rendang & cuanki, lalu diantar pelayan. Masakan koki +25%.", "uni": "ffffff", "hat": "chef"},
+	"barista": {"name": "Barista Kereta", "cat": ["coffee"], "lv": 2, "cost": 110000, "pay": 16000, "max": 2, "post": "makan", "desc": "Hanya bekerja di konter Gerbong Makan: menyeduh kopi, teh & es lebih cepat, lalu diantar pelayan. Harga +30%.", "uni": "6b4a35", "hat": "beanie", "hatc": "2d2d2d", "apron": "3a2a1e"},
 	"kebersihan": {"name": "Petugas Kebersihan", "cat": ["clean"], "lv": 1, "cost": 70000, "pay": 11000, "max": 4, "desc": "Menyapu sampah & muntahan di semua gerbong.", "uni": "5fa36a", "hat": "cap", "hatc": "3f7a4a"},
 	"keamanan": {"name": "Petugas Keamanan", "cat": ["kacau"], "lv": 2, "cost": 160000, "pay": 22000, "max": 4, "desc": "Menangani pencopet, perusuh, pemabuk & pengacau lain.", "uni": "2b2b33", "hat": "beret", "hatc": "1d1d22"},
 	"teknisi": {"name": "Teknisi Kereta", "cat": ["repair"], "lv": 3, "cost": 150000, "pay": 20000, "max": 2, "desc": "Memperbaiki kursi rusak, coretan & bekas sabotase.", "uni": "e0892f", "hat": "helmet", "hatc": "f2c14e"},

@@ -88,16 +88,29 @@ func _art_pose() -> String:
 	if _wave_t > 0 and pose == "stand": return _idle_pose
 	match pose:
 		"walk":
+			# pelayan berilustrasi troli: dorong troli (2 frame)
+			if _pushes_trolley():
+				return "dorongb" if _frame % 2 == 1 and ART[art].has("dorongb") else "dorong"
 			# siklus langkah tanpa melambai: jalan1 (kaki terbuka) <-> jalan1b (kaki rapat, tools/walk_mid.py)
 			if _frame % 2 == 1 and ART[art].has("jalan1b"):
 				return "jalan1b"
 			return "jalan1"
-		"work": return "marah" if face == "angry" else "bekerja"
+		"work":
+			if face == "angry": return "marah"
+			var jt: String = job.get("t", "")
+			if ART[art].has("angkat") and (jt == "restock" or (jt == "req" and is_instance_valid(job.get("o")) and job.o.d.get("req", "") == "koper")):
+				return "angkat"            # mengangkat koper / mengisi troli
+			return "bekerja"
 		"sit": return "duduk"
 		"lie": return "tidur"
 	if face == "angry": return "marah"
+	if _pushes_trolley(): return "dorong"      # berdiri di samping troli
 	if face == "neutral": return "datar"
 	return "diam"
+
+
+func _pushes_trolley() -> bool:
+	return art != "" and ART[art].has("dorong") and g != null and g.is_server(self)
 
 
 func _art_scale() -> float:
@@ -280,11 +293,13 @@ func _animate(dt: float) -> void:
 			pivot.rotation = 0
 			pivot.scale = Vector2(1, 1.0 + 0.012 * sin(_t * 2.4))
 	# kru yang menganggur sesekali melambai; penumpang di peron melambai / memanggil petugas
-	if (kind == "crew" or (kind == "pass" and d.get("state", "") == "plat")) and pose == "stand" and path.is_empty() and not busy and face != "angry":
+	if (kind == "crew" or kind == "player" or (kind == "pass" and d.get("state", "") == "plat")) and pose == "stand" and path.is_empty() and not busy and face != "angry":
 		_idle_wave -= dt
 		if _idle_wave <= 0 and _wave_t <= 0:
 			_wave_t = 1.4 if kind == "crew" else 1.8
 			_idle_pose = "jalan2" if (kind == "crew" or randf() < 0.6) else "bekerja"
+			if kind != "pass" and art != "" and ART[art].has("arah") and (g.S.phase == "stop" or randf() < 0.5):
+				_idle_pose = "arah"         # menunjukkan arah / mempersilakan penumpang
 			_idle_wave = randf_range(14, 28) if kind == "crew" else randf_range(8, 16)
 			_refresh()
 	if _wave_t > 0:
@@ -307,6 +322,7 @@ func _top() -> float:
 
 func _draw() -> void:
 	var top := _top()
+	_draw_bag()
 	if held:
 		draw_set_transform(Vector2(0, 2), 0, Vector2(1, 0.28))
 		draw_circle(Vector2.ZERO, 46, Color(0, 0, 0, 0.22))
@@ -347,10 +363,84 @@ func _draw() -> void:
 		var c2 := Vector2(40 * facing, top + 20)
 		draw_circle(c2, 18, Color(1, 1, 1, 0.9))
 		draw_arc(c2, 16, -PI / 2, -PI / 2 + TAU * clampf(work_t / work_dur, 0, 1), 24, Color("5fa36a"), 6, true)
-	if g and pose in ["walk", "stand", "work"] and g.is_server(self) and (kind == "player" or L.get("role", "") in ["pramugari", "restorasi"]):
+	if art != "" and _art_pose() in ["dorong", "dorongb"]:
+		_trolley_art()
+	if g and not _pushes_trolley() and pose in ["walk", "stand", "work"] and g.is_server(self) and (kind == "player" or L.get("role", "") in ["pramugari", "restorasi"]):
 		_trolley(Vector2(52 * facing, 0), g.cart_count(self))
 	if kind == "player":
 		draw_colored_polygon(PackedVector2Array([Vector2(-12, top - 4), Vector2(12, top - 4), Vector2(0, top + 12)]), D.C_YELLOW)
+
+
+static var _bag_tex := {}
+
+
+## Koper / tas penumpang: ditarik di belakang saat berjalan, diletakkan di lantai saat duduk.
+func _draw_bag() -> void:
+	var b: String = d.get("bag", "")
+	if b == "" or kind != "pass" or held or pose == "lie":
+		return
+	if not _bag_tex.has(b):
+		_bag_tex[b] = load("res://assets/bags/%s.png" % b)
+	var t: Texture2D = _bag_tex[b]
+	if t == null:
+		return
+	var h: float = D.BAG_H.get(b, 44.0)
+	var w := h * t.get_width() / float(t.get_height())
+	var suit := b.begins_with("koper")
+	var foot := 0.0
+	var x := 0.0
+	if pose == "sit":
+		foot = (D.FLOOR_Y - position.y) if get_parent() != null and position.y < D.FLOOR_Y else 0.0
+		x = -facing * 46.0
+	else:
+		x = -facing * (34.0 if suit else 26.0)
+		if not suit:
+			foot = -54.0          # tas kecil dijinjing di samping badan
+	var r := Rect2(x - w / 2, foot - h, w, h)
+	if not suit and pose != "sit" and facing < 0:
+		draw_texture_rect(t, r, false)
+	else:
+		draw_texture_rect(t, r, false)
+
+
+## Troli pramugari berilustrasi: rangka digambar di belakang sprite "dorong", isi rak = isi keranjang.
+func _trolley_art() -> void:
+	var sp := pivot.position + spr.position
+	var sx: float = spr.scale.x
+	var sy: float = spr.scale.y
+	var P := func(px: float, py: float) -> Vector2: return sp + Vector2(px * sx, py * sy)
+	var steel := Color("9aa1aa")
+	var steel_d := Color("5d6470")
+	var ln := D.C_LINE
+	var lw := 3.0 * absf(sy) / 0.5
+	# tiang
+	for px in [96.0, 165.0, 193.0]:
+		draw_line(P.call(px, 186.0 if px < 100 else 196.0), P.call(px, 318.0), steel_d, lw * 1.6)
+		draw_line(P.call(px, 186.0 if px < 100 else 196.0), P.call(px, 318.0), steel, lw)
+	draw_line(P.call(138.0, 188.0), P.call(193.0, 196.0), steel, lw)
+	# rak + isi
+	var items: Array = g.cart_list(self) if g else []
+	var shelves := [201.0, 251.0, 300.0]
+	var k := 0
+	for si in 3:
+		var y: float = shelves[si]
+		for slot in 3:
+			if k >= items.size(): break
+			var cx: float = 113.0 + slot * 31.0
+			var ic := Spr.icon(items[k], 64)
+			var a: Vector2 = P.call(cx - 15.0, y - 30.0)
+			var b: Vector2 = P.call(cx + 15.0, y)
+			draw_texture_rect(ic, Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), (b - a).abs()), false)
+			k += 1
+		var r0: Vector2 = P.call(94.0, y)
+		var r1: Vector2 = P.call(197.0, y + 7.0)
+		var rr := Rect2(Vector2(minf(r0.x, r1.x), minf(r0.y, r1.y)), (r1 - r0).abs())
+		draw_rect(rr, Color("c9ced3"))
+		draw_rect(rr, ln, false, 1.5)
+	# roda
+	for px in [102.0, 188.0]:
+		draw_circle(P.call(px, 326.0), 7.0 * absf(sy) / 0.5, Color("3a3a40"))
+		draw_circle(P.call(px, 326.0), 3.0 * absf(sy) / 0.5, Color("8a9098"))
 
 
 func _trolley(o: Vector2, n_items := 9) -> void:
@@ -365,9 +455,10 @@ func _trolley(o: Vector2, n_items := 9) -> void:
 		draw_line(Vector2(x0 - 2, y), Vector2(x0 + w + 2, y), ln, 2)
 		for n in 3:
 			if (2 - k) * 3 + n >= n_items: continue      # isi troli = isi keranjang
-			var c: Color = [Color("fff"), Color("e9b26a"), Color("f3a9a0"), Color("9fd08a")][(k + n) % 4]
-			draw_rect(Rect2(x0 + 6 + n * 21, y - 14, 14, 14), c)
-			draw_rect(Rect2(x0 + 6 + n * 21, y - 14, 14, 14), ln, false, 1.5)
+			var lst: Array = g.cart_list(self) if g else []
+			var idx := (2 - k) * 3 + n
+			if idx < lst.size():
+				draw_texture_rect(Spr.icon(lst[idx], 64), Rect2(x0 + 2 + n * 22, y - 22, 22, 22), false)
 	var hx := x0 if facing > 0 else x0 + w
 	draw_line(Vector2(hx, -96), Vector2(hx - 14 * facing, -110), Color("8a9098"), 4)
 	draw_circle(Vector2(x0 + 8, -4), 6, Color("3a3a40"))

@@ -359,6 +359,18 @@ static func icon(id: String, size := 44) -> Texture2D:
 	var k := "icon|%s|%d" % [id, size]
 	if _cache.has(k):
 		return _cache[k]
+	# menu makanan & minuman pakai gambar ilustrasi (assets/items)
+	var ip := "res://assets/items/%s.png" % id
+	if ResourceLoader.exists(ip):
+		var src: Image = (load(ip) as Texture2D).get_image()
+		if src.is_compressed(): src.decompress()
+		var sc := float(size) / maxf(src.get_width(), src.get_height())
+		src.resize(maxi(1, int(src.get_width() * sc)), maxi(1, int(src.get_height() * sc)), Image.INTERPOLATE_LANCZOS)
+		var canvas := Image.create(size, size, false, Image.FORMAT_RGBA8)
+		canvas.blit_rect(src, Rect2i(0, 0, src.get_width(), src.get_height()), Vector2i((size - src.get_width()) / 2, (size - src.get_height()) / 2))
+		var it := ImageTexture.create_from_image(canvas)
+		_cache[k] = it
+		return it
 	var b := ""
 	var col := "e07a5f"
 	if id.begins_with("wagon:"):

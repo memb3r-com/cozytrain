@@ -27,6 +27,7 @@ var _banner_t := 0.0
 var _portraits := {}
 var joy_ctl: Control
 var act_btn: Button
+var menu_btn: Button
 var _act_t := 0.0
 const JoyDraw := preload("res://scripts/joystick.gd")
 
@@ -353,6 +354,16 @@ func _build_controls() -> void:
 		sbx.set_corner_radius_all(80)
 		act_btn.add_theme_stylebox_override(st, sbx)
 	root.add_child(act_btn)
+	menu_btn = btn("Menu Troli", D.C_YELLOW, func(): open_sheet("troli"), false, 24)
+	menu_btn.anchor_left = 1
+	menu_btn.anchor_right = 1
+	menu_btn.anchor_top = 1
+	menu_btn.anchor_bottom = 1
+	menu_btn.offset_left = -270
+	menu_btn.offset_right = -60
+	menu_btn.offset_top = -430
+	menu_btn.offset_bottom = -372
+	root.add_child(menu_btn)
 	refresh_action()
 
 
@@ -364,6 +375,7 @@ func refresh_action() -> void:
 	if g.is_server(g.player):
 		t += "\nKeranjang %d/%d" % [g.cart_count(g.player), g.cart_cap(g.player)]
 	act_btn.text = t
+	if menu_btn: menu_btn.visible = g.is_server(g.player)
 	act_btn.disabled = h == "" or h == "Bekerja..." or h == "Isi di Gerbong Makan"
 
 
@@ -529,6 +541,7 @@ func open_sheet(kind: String, arg := 0) -> void:
 		"wagon": _sheet_wagon(title, info, list, arg)
 		"settings": _sheet_settings(title, info, list)
 		"role": _sheet_role(title, info, list)
+		"troli": _sheet_troli(title, info, list)
 	g.tf.focus = arg + 1 if kind == "wagon" else -1
 
 
@@ -833,6 +846,56 @@ func _sheet_settings(title: Label, info: Label, list: VBoxContainer) -> void:
 	list.add_child(lbl("HP: geser dengan satu jari · cubit untuk zoom · tahan & seret penumpang ke gerbong", 24, Color("7a6050"), true))
 	list.add_child(btn("Mulai ulang dari awal", D.C_PINK, func():
 		popup("Hapus progress?", "Semua gerbong, kru & uang akan hilang.", "Ya, mulai ulang", func(): g.reset_game())))
+
+
+func _sheet_troli(title: Label, info: Label, list: VBoxContainer) -> void:
+	title.text = "Menu Troli"
+	info.text = "Isi %d / %d   " % [g.loadout_total(), D.TROLLEY_CAP]
+	var tip := lbl("Pilih makanan & minuman yang dibawa troli. Isi troli diambil di Gerbong Makan (tombol aksi \"Isi keranjang\"), lalu antar ke penumpang. Pesanan yang tidak ada di troli harus diambil lagi.", 24, Color("7a6050"), true)
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.custom_minimum_size.x = 400
+	list.add_child(tip)
+	var groups := [["minum", "Minuman"], ["camilan", "Camilan"], ["makan", "Makanan Berat"]]
+	for gr in groups:
+		list.add_child(lbl(gr[1], 32))
+		var grid := GridContainer.new()
+		grid.columns = 3
+		grid.add_theme_constant_override("h_separation", 12)
+		grid.add_theme_constant_override("v_separation", 12)
+		list.add_child(grid)
+		for it in D.CART_ITEMS:
+			var idt: Dictionary = D.ITEMS[it]
+			if idt.get("kind", "") != gr[0]:
+				continue
+			var n: int = int(g.loadout().get(it, 0))
+			var pc := PanelContainer.new()
+			pc.add_theme_stylebox_override("panel", sb(Color("fffaf0") if n == 0 else Color("fff0c8"), 20, 3, false))
+			pc.custom_minimum_size = Vector2(470, 0)
+			grid.add_child(pc)
+			var hb := HBoxContainer.new()
+			hb.add_theme_constant_override("separation", 10)
+			pc.add_child(hb)
+			var tr := TextureRect.new()
+			tr.texture = Spr.icon(it, 96)
+			tr.custom_minimum_size = Vector2(84, 84)
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			hb.add_child(tr)
+			var vb := VBoxContainer.new()
+			vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			vb.alignment = BoxContainer.ALIGNMENT_CENTER
+			hb.add_child(vb)
+			var nm := lbl(idt.name, 24)
+			nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			vb.add_child(nm)
+			vb.add_child(lbl(D.rp(float(idt.price)), 22, Color("7a6050"), true))
+			hb.add_child(btn("-", D.C_CREAM2, func():
+				g.set_loadout(it, -1)
+				_reopen(), n == 0, 28))
+			hb.add_child(lbl(str(n), 30))
+			hb.add_child(btn("+", D.C_GREEN, func():
+				g.set_loadout(it, 1)
+				_reopen(), g.loadout_total() >= D.TROLLEY_CAP, 28))
 
 
 func _sheet_role(title: Label, info: Label, list: VBoxContainer) -> void:
