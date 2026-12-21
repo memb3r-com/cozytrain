@@ -1,6 +1,6 @@
 # Build versi web Cozy Train lalu terbitkan ke GitHub Pages — otomatis setiap push ke main,
 # atau manual dari HP: GitHub > Actions > "Web (GitHub Pages)" > Run workflow.
-# Sekali saja: Settings > Pages > Source = "GitHub Actions".
+# Hasil build di-push ke branch gh-pages → https://memb3r-com.github.io/cozytrain/
 name: Web (GitHub Pages)
 
 on:
@@ -9,9 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
@@ -29,24 +27,19 @@ jobs:
       - name: Pasang Godot & template web
         run: |
           curl -sSfL -o g.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          unzip -q g.zip && mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot && chmod +x godot
+          unzip -q g.zip && mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot-bin && chmod +x godot-bin
           python3 tools/godot_tpl_get.py ${GODOT_VERSION}-stable templates/web_nothreads_release.zip ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/web_nothreads_release.zip
       - name: Ekspor web
         run: |
           mkdir -p build/web
-          ./godot --headless --path godot --import || true
-          ./godot --headless --path godot --export-release "Web" ../build/web/index.html
+          ./godot-bin --headless --path godot --import || true
+          ./godot-bin --headless --path godot --export-release "Web" ../build/web/index.html
           touch build/web/.nojekyll
           ls -la build/web
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: build/web
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.d.outputs.page_url }}
-    steps:
-      - id: d
-        uses: actions/deploy-pages@v4
+      - name: Terbitkan ke branch gh-pages
+        run: |
+          cd build/web
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "web build ${GITHUB_SHA::7}"
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" gh-pages

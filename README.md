@@ -33,8 +33,7 @@ Progress tersimpan otomatis di `user://cozytrain_save.json` (di browser: penyimp
 
 ## Build web dari HP
 
-Workflow `.github/workflows/web-pages.yml` mengekspor versi web dan menerbitkannya ke GitHub Pages setiap ada push ke `main`.
-Atur sekali: **Settings → Pages → Source = GitHub Actions**.
+Workflow `.github/workflows/web-pages.yml` mengekspor versi web ke branch `gh-pages` setiap ada push ke `main`. Link main: https://memb3r-com.github.io/cozytrain/
 
 ## Mode uji (argumen setelah `--`)
 
