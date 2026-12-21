@@ -10,8 +10,8 @@ static var RES := 1.6   # resolusi render; sprite di-skala 1/RES (alat sheet men
 
 ## ukuran viewBox per pose: [kiri, atas, lebar, tinggi]
 const BOX := {
-	"stand": [-48, -192, 104, 198], "walk": [-48, -192, 104, 198], "work": [-48, -192, 110, 198],
-	"sit": [-42, -116, 112, 162], "lie": [-104, -62, 208, 72],
+	"stand": [-50, -210, 110, 216], "walk": [-50, -210, 110, 216], "work": [-50, -210, 116, 216],
+	"sit": [-44, -134, 116, 180], "lie": [-118, -66, 222, 76],
 }
 
 
