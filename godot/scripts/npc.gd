@@ -66,7 +66,9 @@ var tag_col := Color.WHITE
 var alert := false
 var fade := 1.0
 var dead := false
-var held := false          # sedang diangkat pemain (hold & drop)
+var held := false
+var say_text := ""         # obrolan (gelembung teks)
+var say_t := 0.0          # sedang diangkat pemain (hold & drop)
 
 
 func setup(p_game, p_kind: String, look: Dictionary, p_name := "") -> void:
@@ -106,17 +108,19 @@ func _art_pose() -> String:
 		"sit": return "duduk"
 		"lie": return "tidur"
 	if face == "angry": return "marah"
-	if _pushes_trolley(): return "dorong"      # berdiri di samping troli
 	if face == "neutral": return "datar"
 	return "diam"
 
 
 func _pushes_trolley() -> bool:
-	return art != "" and ART[art].has("dorong") and g != null and g.is_server(self)
+	return art != "" and ART[art].has("dorong") and g != null and g.is_server(self) and g.trolley_of(self) != null
+
+
+const CREW_K := 1.2          # kru & karakter utama sedikit lebih besar, sebanding dengan penumpang yang duduk
 
 
 func _art_scale() -> float:
-	return ART_H / float(ART[art]["diam"]["h"])
+	return ART_H / float(ART[art]["diam"]["h"]) * (CREW_K if kind in ["crew", "player"] and art != "masinis" else 1.0)
 
 
 func _refresh() -> void:
@@ -195,7 +199,14 @@ func work(dur: float, done: Callable) -> void:
 	set_pose("work")
 
 
+func say(t: String, dur := 2.6) -> void:
+	say_text = t
+	say_t = dur
+
+
 func _process(dt: float) -> void:
+	if say_t > 0:
+		say_t -= dt
 	var sp: float = g.speed if g else 1.0
 	dt *= sp
 	if fade < 1.0 and dead:
@@ -329,6 +340,23 @@ func _draw() -> void:
 		draw_set_transform(Vector2(0, 2), 0, Vector2(1, 0.28))
 		draw_circle(Vector2.ZERO, 46, Color(0, 0, 0, 0.22))
 		draw_set_transform(Vector2.ZERO)
+	if say_t > 0 and say_text != "" and g:
+		var fnt: Font = g.font
+		var fs := 22
+		var tw := minf(fnt.get_string_size(say_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, 300.0)
+		var lines := int(ceil(fnt.get_string_size(say_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / 300.0))
+		var bh := 16.0 + lines * 26.0
+		var by := top - (110.0 if bubble != "" else 30.0) - bh
+		var a := clampf(say_t / 0.3, 0, 1)
+		var rr := Rect2(Vector2(-tw / 2 - 14, by), Vector2(tw + 28, bh))
+		draw_colored_polygon(PackedVector2Array([Vector2(-8, by + bh - 1), Vector2(8, by + bh - 1), Vector2(0, by + bh + 14)]), Color(1, 0.98, 0.92, a))
+		var sbx := StyleBoxFlat.new()
+		sbx.bg_color = Color(1, 0.98, 0.92, a)
+		sbx.set_corner_radius_all(16)
+		sbx.border_color = Color(D.C_LINE, a)
+		sbx.set_border_width_all(3)
+		draw_style_box(sbx, rr)
+		draw_multiline_string(fnt, Vector2(-tw / 2, by + 30), say_text, HORIZONTAL_ALIGNMENT_CENTER, tw, fs, -1, Color(D.C_TEXT, a))
 	if bubble != "":
 		var c := Vector2(10 * facing, top - 38)
 		draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 22), c + Vector2(8, 22), c + Vector2(-6 * facing, 40)]), Color.WHITE)
@@ -365,10 +393,7 @@ func _draw() -> void:
 		var c2 := Vector2(40 * facing, top + 20)
 		draw_circle(c2, 18, Color(1, 1, 1, 0.9))
 		draw_arc(c2, 16, -PI / 2, -PI / 2 + TAU * clampf(work_t / work_dur, 0, 1), 24, Color("5fa36a"), 6, true)
-	if art != "" and _art_pose() in ["dorong", "dorongb"]:
-		_trolley_art()
-	if g and not _pushes_trolley() and pose in ["walk", "stand", "work"] and g.is_server(self) and (kind == "player" or L.get("role", "") in ["pramugari", "restorasi"]):
-		_trolley(Vector2(52 * facing, 0), g.cart_count(self))
+	pass
 	if kind == "player":
 		draw_colored_polygon(PackedVector2Array([Vector2(-12, top - 4), Vector2(12, top - 4), Vector2(0, top + 12)]), D.C_YELLOW)
 
@@ -377,6 +402,18 @@ static var _bag_tex := {}
 
 
 ## Koper / tas penumpang: ditarik di belakang saat berjalan, diletakkan di lantai saat duduk.
+## Kotak koper di lantai (lokal), untuk tahan & lepas ke rak.
+func bag_rect() -> Rect2:
+	var b: String = d.get("bag", "")
+	if b == "" or not _bag_tex.has(b) or _bag_tex[b] == null:
+		return Rect2()
+	var t: Texture2D = _bag_tex[b]
+	var h: float = D.BAG_H.get(b, 44.0)
+	var w := h * t.get_width() / float(t.get_height())
+	var foot := (D.FLOOR_Y - position.y) if position.y < D.FLOOR_Y else 0.0
+	return Rect2(-facing * 46.0 - w / 2, foot - h, w, h)
+
+
 func _draw_bag() -> void:
 	var b: String = d.get("bag", "")
 	if b == "" or kind != "pass" or held:
@@ -400,6 +437,11 @@ func _draw_bag() -> void:
 		x = -facing * (34.0 if suit else 26.0)
 		if not suit:
 			foot = -54.0          # tas kecil dijinjing di samping badan
+	# sedang diangkat pemain ke rak
+	if d.has("bag_drag"):
+		var dp: Vector2 = d.bag_drag
+		draw_texture_rect(t, Rect2(dp.x - w * 0.55, dp.y - h * 0.6, w * 1.1, h * 1.1), false, Color(1, 1, 1, 0.92))
+		return
 	# sudah dinaikkan ke rak bagasi di atas kursinya
 	if d.get("bag_up", false) and d.get("state", "") == "seated" and g:
 		var rk := Train.rack(int(d.get("wi", -1)))
@@ -407,11 +449,18 @@ func _draw_bag() -> void:
 			var sc := minf(1.0, rk.h * 1.0 / h)
 			var bw := w * sc
 			var bh := h * sc
-			var wx := clampf(position.x - facing * 20.0, rk.x0 + bw / 2, rk.x1 - bw / 2)
+			var wx := clampf(float(d.get("bag_x", position.x - facing * 20.0)), rk.x0 + bw / 2, rk.x1 - bw / 2)
 			var lp := Vector2(wx, rk.y) - position
 			draw_texture_rect(t, Rect2(lp.x - bw / 2, lp.y - bh, bw, bh), false)
 			return
 	var r := Rect2(x - w / 2, foot - h, w, h)
+	# koper menunggu dinaikkan: penanda panah naik yang berkedip, bisa ditahan & digeser ke rak
+	if d.get("req", "") == "koper" and d.get("state", "") == "seated":
+		var bob := 5.0 * sin(Time.get_ticks_msec() / 220.0)
+		draw_rect(r.grow(4), Color(1, 0.85, 0.3, 0.35 + 0.2 * sin(Time.get_ticks_msec() / 220.0)), true)
+		var tip := Vector2(r.get_center().x, r.position.y - 30 + bob)
+		draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-16, 18), tip + Vector2(-6, 18), tip + Vector2(-6, 30), tip + Vector2(6, 30), tip + Vector2(6, 18), tip + Vector2(16, 18)]), Color("f1c74e"))
+		draw_polyline(PackedVector2Array([tip, tip + Vector2(-16, 18), tip + Vector2(-6, 18), tip + Vector2(-6, 30), tip + Vector2(6, 30), tip + Vector2(6, 18), tip + Vector2(16, 18), tip]), D.C_LINE, 2.5)
 	if not suit and pose != "sit" and facing < 0:
 		draw_texture_rect(t, r, false)
 	else:

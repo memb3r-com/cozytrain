@@ -9,6 +9,10 @@ Game simulasi pramugari kereta bergaya cozy, dibuat dengan **Godot 4.7**. Gamepl
 - **Penumpang naik sendiri** ke gerbong yang sesuai tiketnya (masih bisa dipindah dengan tahan & lepas).
 - **Job desk pramugari/pramugara:** sapa penumpang yang naik, dorong troli & layani pesanan, bantu menaikkan koper ke rak, tunjukkan kursi penumpang yang bingung (ikon ?), dan saat darurat panggil Petugas Medis / Keamanan.
 - **Rak bagasi** di gambar gerbong kosong; tas & koper penumpang muncul di rak setelah dinaikkan (`tools/wagon_edit.py`, juga membuat kursi masinis baru).
+- **Troli** adalah benda terpisah: ikut didorong saat berjalan, diparkir saat pramugari melakukan hal lain. Ketuk trolimu → menu besar; tahan & geser makanan/minuman ke meja penumpang yang memesan.
+- **Koper** yang perlu dinaikkan punya panah kuning: tahan & geser ke rak bagasi.
+- **Barista & koki** berjaga di bar/dapur Gerbong Makan sejak awal dan menyiapkan isi troli.
+- **Ngobrol:** ketuk penumpang yang tidak memesan (atau tombol aksi "Ngobrol"); penumpang & kru juga mengobrol sendiri.
 - **Troli & Gerbong Makan:** Gerbong Makan wajib ada. Pramugari/pramugara/restorasi mengisi troli di konter Gerbong Makan (tombol aksi "Isi keranjang"), lalu mengantar ke penumpang. Isi troli (9 tempat) diatur di tombol **Menu Troli**: 15 menu (minuman, camilan, makanan berat) dari `assets/items`.
 - **Pindah kursi:** tahan penumpang yang sudah duduk (±0,3 detik) sampai terangkat, lalu lepas di gerbong lain. Saat diseret ke tepi layar, kamera ikut bergeser.
 - **Kamera otomatis:** saat kereta melaju kamera mendekat dan mengikuti kamu; menjelang stasiun kamera menjauh supaya peron terlihat. Zoom manual menahan zoom otomatis selama 6 detik.

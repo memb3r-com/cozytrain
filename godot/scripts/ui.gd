@@ -28,6 +28,9 @@ var _portraits := {}
 var joy_ctl: Control
 var act_btn: Button
 var menu_btn: Button
+var tray: Control
+var tray_ghost: TextureRect
+const TrayCard := preload("res://scripts/tray_card.gd")
 var _act_t := 0.0
 const JoyDraw := preload("res://scripts/joystick.gd")
 
@@ -365,6 +368,120 @@ func _build_controls() -> void:
 	menu_btn.offset_bottom = -372
 	root.add_child(menu_btn)
 	refresh_action()
+
+
+# ---------------------------------------------------------------- menu troli: tahan & geser makanan ke meja
+func open_tray() -> void:
+	close_tray()
+	var items: Dictionary = g.cart(g.player)
+	tray = PanelContainer.new()
+	tray.add_theme_stylebox_override("panel", sb(D.C_CREAM, 34, 5))
+	tray.anchor_left = 0.5
+	tray.anchor_right = 0.5
+	tray.anchor_top = 1
+	tray.anchor_bottom = 1
+	tray.offset_left = -820
+	tray.offset_right = 820
+	tray.offset_top = -480
+	tray.offset_bottom = -150
+	root.add_child(tray)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	tray.add_child(vb)
+	var hd := HBoxContainer.new()
+	vb.add_child(hd)
+	var tl := lbl("Troli — tahan & geser ke meja penumpang", 34)
+	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hd.add_child(tl)
+	hd.add_child(btn("Atur isi", D.C_YELLOW, func():
+		close_tray()
+		open_sheet("troli"), false, 24))
+	hd.add_child(btn("Tutup", D.C_PINK, func(): close_tray(), false, 24))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_child(row)
+	var any := false
+	for it in D.CART_ITEMS:
+		var n := int(items.get(it, 0))
+		if n <= 0: continue
+		any = true
+		var card := PanelContainer.new()
+		card.set_script(TrayCard)
+		card.ui = self
+		card.item = it
+		card.add_theme_stylebox_override("panel", sb(Color("fff3d6"), 24, 3, false))
+		card.custom_minimum_size = Vector2(180, 220)
+		card.mouse_filter = Control.MOUSE_FILTER_STOP
+		row.add_child(card)
+		var cv := VBoxContainer.new()
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.alignment = BoxContainer.ALIGNMENT_CENTER
+		card.add_child(cv)
+		var tr := TextureRect.new()
+		tr.texture = Spr.icon(it, 160)
+		tr.custom_minimum_size = Vector2(150, 120)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.add_child(tr)
+		var nm := lbl(D.ITEMS[it].name, 22)
+		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		nm.custom_minimum_size.x = 170
+		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.add_child(nm)
+		var cn := lbl("x%d" % n, 28, Color("a0522d"))
+		cn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.add_child(cn)
+	if not any:
+		var e := lbl("Troli kosong. Isi dulu di konter Gerbong Makan (tombol aksi \"Isi keranjang\").", 28, Color("7a6050"), true)
+		row.add_child(e)
+
+
+func close_tray() -> void:
+	if tray and is_instance_valid(tray):
+		tray.queue_free()
+	tray = null
+	if tray_ghost and is_instance_valid(tray_ghost):
+		tray_ghost.queue_free()
+	tray_ghost = null
+
+
+func tray_drag_start(item: String) -> void:
+	if tray_ghost and is_instance_valid(tray_ghost):
+		tray_ghost.queue_free()
+	tray_ghost = TextureRect.new()
+	tray_ghost.texture = Spr.icon(item, 160)
+	tray_ghost.size = Vector2(150, 150)
+	tray_ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tray_ghost.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tray_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tray_ghost.visible = false
+	root.add_child(tray_ghost)
+
+
+func tray_drag_move(p: Vector2) -> void:
+	if tray_ghost == null:
+		return
+	tray_ghost.visible = true
+	tray_ghost.position = p - root.global_position - tray_ghost.size / 2
+	if tray: tray.modulate.a = 0.25          # menu memudar supaya meja terlihat
+
+
+func tray_drag_end(item: String, p: Vector2) -> void:
+	var moved := tray_ghost != null and tray_ghost.visible
+	if tray_ghost and is_instance_valid(tray_ghost):
+		tray_ghost.queue_free()
+	tray_ghost = null
+	if tray: tray.modulate.a = 1.0
+	if not moved:
+		toast("Tahan & geser %s ke meja penumpang" % D.ITEMS[item].name)
+		return
+	var wp: Vector2 = g.get_canvas_transform().affine_inverse() * p
+	g.drop_item(item, wp)
+	if tray: open_tray()          # perbarui jumlah
 
 
 func refresh_action() -> void:

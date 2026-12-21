@@ -163,6 +163,20 @@ const BAG_H := {"koper_besar": 92.0, "koper_sedang": 82.0, "koper_kabin": 70.0, 
 ## Job desk pramugari/pramugara (ditampilkan di layar pilih peran)
 const HOST_TASKS := ["Menyapa penumpang yang naik", "Mendorong troli (isi di Gerbong Makan)", "Melayani pesanan makanan & minuman", "Membantu menaikkan koper ke rak", "Menunjukkan kursi penumpang yang bingung", "Darurat: memanggil Petugas Medis / Keamanan"]
 const HOSTS := ["pramugari", "pramugara"]
+## Obrolan: [kalimat pembuka, balasan]
+const CHAT_PLAYER := [
+	["Perjalanannya nyaman, Kak?", "Nyaman sekali, terima kasih!"], ["Mau ke mana, Pak/Bu?", "Pulang kampung, kangen keluarga."],
+	["Pemandangannya bagus ya!", "Iya, sawahnya hijau sekali."], ["Ada yang bisa saya bantu?", "Sudah cukup, makasih ya Mbak."],
+	["Hati-hati barangnya ya.", "Siap, terima kasih sudah mengingatkan."], ["Sudah coba kopi kami?", "Nanti saya pesan, wanginya enak!"],
+	["Selamat menikmati perjalanan!", "Terima kasih, pelayanannya ramah."], ["Kursinya pas?", "Pas, empuk lagi."]]
+const CHAT_PASS := [
+	["Turun di mana, Mas?", "Dua stasiun lagi."], ["Wah, keretanya bersih ya.", "Iya, petugasnya rajin."],
+	["Lihat, ada kerbau di sawah!", "Lucu banget!"], ["Sudah pesan makan?", "Belum, nanti nunggu troli lewat."],
+	["Anaknya umur berapa, Bu?", "Lima tahun, lagi senang naik kereta."], ["Dingin ya AC-nya.", "Untung ada selimut."],
+	["Dari mana, Pak?", "Dari kota, mau ke rumah nenek."], ["Nasi gorengnya enak lho.", "Wah, jadi lapar."]]
+const CHAT_CREW := [
+	["Gerbong 2 aman?", "Aman, Mbak."], ["Kopi sudah siap!", "Siap, saya antar."], ["Capek juga ya hari ini.", "Semangat, sebentar lagi stasiun!"],
+	["Troli sudah diisi?", "Sudah, penuh."], ["Penumpangnya ramai.", "Iya, rezeki kita."]]
 const SERVERS := ["pramugari", "pramugara", "restorasi"]
 const REQ_PATIENCE := 26.0     # menit game sebelum penumpang kesal
 const TRASH_CHANCE := 0.010    # peluang per menit per penumpang
