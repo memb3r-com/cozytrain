@@ -121,6 +121,8 @@ func _ready() -> void:
 	ui._nav_style()
 	if _args.has("sheet"):
 		ui.open_sheet(str(_args.sheet), int(_args.get("arg", "0")))
+	if _args.has("popup"):
+		ui.popup("Naik Level!", "Naik ke Level 2! +5 Diamond\nTerbuka: Gerbong Bagasi, Gerbong Barang, Kondektur, Barista Kereta, Petugas Keamanan, Petugas Tiket, Upgrade Ekonomi Premium")
 	if _args.has("shot"):
 		_shot_after(float(_args.get("wait", "3")))
 

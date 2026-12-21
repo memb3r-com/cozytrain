@@ -53,6 +53,14 @@ func _apply_safe_area() -> void:
 	root.offset_bottom = -float(v[2]) * k * 0.5
 
 
+## Lapisan gelap selalu menutup seluruh layar (tidak ikut dipersempit area aman notch).
+func _full(c: Control) -> void:
+	c.offset_left = -root.offset_left
+	c.offset_right = -root.offset_right
+	c.offset_top = -root.offset_top
+	c.offset_bottom = -root.offset_bottom
+
+
 func build() -> void:
 	layer = 5
 	theme_ui = Theme.new()
@@ -428,6 +436,7 @@ func open_sheet(kind: String, arg := 0) -> void:
 	dim.gui_input.connect(func(e):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT: close_sheet())
 	root.add_child(dim)
+	_full(dim)
 	sheet = dim
 	var pn := PanelContainer.new()
 	pn.add_theme_stylebox_override("panel", sb(D.C_CREAM, 34, 6))
@@ -772,8 +781,11 @@ func popup(t: String, msg: String, ok_text := "Oke", ok_cb := Callable(), tex: T
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	root.add_child(dim)
+	_full(dim)
 	var pn := PanelContainer.new()
-	pn.add_theme_stylebox_override("panel", sb(D.C_CREAM, 34, 6))
+	var pst: StyleBoxFlat = sb(D.C_CREAM, 34, 6)
+	pst.set_content_margin_all(44)
+	pn.add_theme_stylebox_override("panel", pst)
 	pn.anchor_left = 0.5
 	pn.anchor_right = 0.5
 	pn.anchor_top = 0.5
@@ -798,14 +810,18 @@ func popup(t: String, msg: String, ok_text := "Oke", ok_cb := Callable(), tex: T
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.add_theme_constant_override("separation", 16)
 	hb.add_child(vb)
-	vb.add_child(lbl(t, 46, Color("a0522d")))
-	var m := lbl(msg, 28, D.C_TEXT, true)
+	var tl := lbl(t, 54, Color("a0522d"))
+	tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(tl)
+	var m := lbl(msg, 32, D.C_TEXT, true)
 	m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	m.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(m)
 	var was_paused: bool = g.paused
 	g.paused = true
 	var bh := HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 12)
+	bh.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_child(bh)
 	bh.add_child(btn(ok_text, D.C_GREEN, func():
 		g.paused = was_paused

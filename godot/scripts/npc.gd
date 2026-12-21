@@ -88,12 +88,10 @@ func _art_pose() -> String:
 	if _wave_t > 0 and pose == "stand": return _idle_pose
 	match pose:
 		"walk":
-			# siklus langkah: jalan1 -> kaki rapat -> jalan2 -> kaki rapat (frame "b" dibuat tools/walk_mid.py)
-			var seq := ["jalan1", "jalan1b", "jalan2", "jalan2b"]
-			var nm: String = seq[_frame % 4]
-			if not ART[art].has(nm):
-				nm = "jalan1b" if nm == "jalan2b" and ART[art].has("jalan1b") else ("jalan1" if _frame < 2 else "jalan2")
-			return nm
+			# siklus langkah tanpa melambai: jalan1 (kaki terbuka) <-> jalan1b (kaki rapat, tools/walk_mid.py)
+			if _frame % 2 == 1 and ART[art].has("jalan1b"):
+				return "jalan1b"
+			return "jalan1"
 		"work": return "marah" if face == "angry" else "bekerja"
 		"sit": return "duduk"
 		"lie": return "tidur"
@@ -214,9 +212,9 @@ func _process(dt: float) -> void:
 					facing = nf
 					_refresh()
 			_anim += dt
-			if _anim > 0.17:
+			if _anim > 0.2:
 				_anim = 0
-				_frame = (_frame + 1) % 4
+				_frame = (_frame + 1) % 2
 				_refresh()
 	elif pose == "work" and work_dur > 0:
 		work_t += dt
@@ -265,12 +263,12 @@ func _animate(dt: float) -> void:
 			pivot.rotation = 0
 			pivot.scale = Vector2(1, 1.0 + 0.012 * sin(_t * 2.4))
 	# kru yang menganggur sesekali melambai; penumpang di peron melambai / memanggil petugas
-	if kind == "pass" and d.get("state", "") == "plat" and pose == "stand" and path.is_empty() and not busy and face != "angry":
+	if (kind == "crew" or (kind == "pass" and d.get("state", "") == "plat")) and pose == "stand" and path.is_empty() and not busy and face != "angry":
 		_idle_wave -= dt
 		if _idle_wave <= 0 and _wave_t <= 0:
 			_wave_t = 1.4 if kind == "crew" else 1.8
-			_idle_pose = "bekerja"
-			_idle_wave = randf_range(8, 18) if kind == "crew" else randf_range(4, 10)
+			_idle_pose = "jalan2" if (kind == "crew" or randf() < 0.6) else "bekerja"
+			_idle_wave = randf_range(14, 28) if kind == "crew" else randf_range(8, 16)
 			_refresh()
 	if _wave_t > 0:
 		_wave_t -= dt

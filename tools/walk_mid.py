@@ -52,6 +52,30 @@ for role, poses in A.items():
         if (role, wk) in SKIP:
             if os.path.exists(bp): os.remove(bp)
             poses.pop(wk + "b", None)
+            if wk == "jalan1":
+                # pakaian beda dengan pose diam: rapatkan kaki jalan1 sendiri (geser dua kaki ke tengah)
+                hw, ww = w.shape[:2]
+                cut = int(hw * 0.7)
+                feet = np.where((w[hw - 8:, :, 3] > 0).any(0))[0]
+                cx = (feet.min() + feet.max()) / 2.0
+                spread = (feet.max() - feet.min()) * 0.3
+                out = np.zeros_like(w)
+                out[:cut] = w[:cut]
+                for yy in range(cut, hw):
+                    t = (yy - cut) / max(hw - cut - 1, 1)
+                    sh = int(round(t * spread))
+                    row = w[yy]
+                    xs = np.where(row[:, 3] > 0)[0]
+                    for xx in xs:
+                        if xx < cx:
+                            nx = min(xx + sh, ww - 1)
+                            out[yy, nx] = row[xx]
+                    for xx in xs:
+                        if xx >= cx:
+                            nx = max(xx - sh, 0)
+                            out[yy, nx] = row[xx]
+                Image.fromarray(out).save(bp)
+                poses["jalan1b"] = dict(poses["jalan1"])
             continue
         hw, ww = w.shape[:2]
         hd, wd = d.shape[:2]

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ky6a24ik7hv7"
-path="res://.godot/imported/jalan2b.png-8607b6315a1d39c3cbc648acc3f36d76.ctex"
+uid="uid://bwjcb2bja7oi0"
+path="res://.godot/imported/jalan1b_mask.png-7e2bcdc645491bb87b02ca806248be84.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/chars/penumpang_nenek/jalan2b.png"
-dest_files=["res://.godot/imported/jalan2b.png-8607b6315a1d39c3cbc648acc3f36d76.ctex"]
+source_file="res://assets/chars/penumpang_nenek/jalan1b_mask.png"
+dest_files=["res://.godot/imported/jalan1b_mask.png-7e2bcdc645491bb87b02ca806248be84.ctex"]
 
 [params]
 
