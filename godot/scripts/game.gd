@@ -54,6 +54,10 @@ var _pinch_d := 0.0
 var _press := false
 var _press_pos := Vector2.ZERO
 var _press_t := 0
+# geser kamera halus: kecepatan lempar (inersia) & waktu sejak terakhir digeser manual
+var _pan_vel := 0.0
+var _pan_t := 0
+var _pan_idle := 99.0
 var _moved := false
 var _drag_p: Npc = null        # penumpang yang sedang diangkat (hold & drop)
 var _drag_home := Vector2.ZERO
@@ -287,6 +291,7 @@ func _update_plat_off() -> void:
 func _process(dt: float) -> void:
 	if S.is_empty() or ui == null:
 		return
+	_tick_pan(dt)
 	_view()
 	if paused:
 		return
@@ -354,11 +359,26 @@ func _tick_zoom(dt: float) -> void:
 	var nz := lerpf(z, _zoom_tgt, clampf(dt * 1.6, 0, 1))
 	nz = move_toward(z, nz, dt * 0.6)
 	var c := cam.position.x
-	if _drag_p == null and S.phase == "run" and not near and player and is_instance_valid(player):
+	if _drag_p == null and not _press and _pan_idle > 6.0 and S.phase == "run" and not near and player and is_instance_valid(player):
 		c = lerpf(c, player.global_position.x, clampf(dt * 1.2, 0, 1))   # ikuti pemain saat dekat
 	cam.zoom = Vector2(nz, nz)
 	cam.position.x = c
 	_clamp_cam()
+
+
+## Lemparan kamera setelah jari diangkat, melambat halus.
+func _tick_pan(dt: float) -> void:
+	_pan_idle += dt
+	if _press or absf(_pan_vel) < 8.0:
+		if not _press: _pan_vel = 0.0
+		return
+	var before := cam.position.x
+	cam.position.x += _pan_vel * dt
+	_clamp_cam()
+	if absf(cam.position.x - (before + _pan_vel * dt)) > 0.5:
+		_pan_vel = 0.0        # mentok di ujung kereta
+	_pan_vel *= exp(-3.2 * dt)
+	_pan_idle = 0.0
 
 
 func _tick_hold(dt: float) -> void:
@@ -1718,6 +1738,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_zoom_manual_t = 6.0
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
+				_pan_vel = 0.0
 				_press = true
 				_moved = false
 				_press_pos = mb.position
@@ -1725,6 +1746,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 				_hold_p = _pick_holdable(_mouse_w)
 			else:
 				_press = false
+				if Time.get_ticks_msec() - _pan_t > 90:
+					_pan_vel = 0.0      # jari berhenti dulu sebelum diangkat: tanpa lemparan
 				var hp := _hold_p
 				_hold_p = null
 				if _drag_p:
@@ -1746,8 +1769,15 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if _drag_p:
 			_drag_move()
 		elif _moved:
-			cam.position -= mm.relative / cam.zoom.x
+			var dx := -mm.relative.x / cam.zoom.x
+			cam.position.x += dx
 			_clamp_cam()
+			var now := Time.get_ticks_msec()
+			var gap := maxf((now - _pan_t) / 1000.0, 0.008)
+			var inst := clampf(dx / gap, -7000.0 / cam.zoom.x, 7000.0 / cam.zoom.x)
+			_pan_vel = lerpf(_pan_vel, inst, 0.45) if now - _pan_t < 120 else inst
+			_pan_t = now
+			_pan_idle = 0.0
 	if ev is InputEventKey and ev.pressed:
 		match (ev as InputEventKey).keycode:
 			KEY_LEFT, KEY_A:
