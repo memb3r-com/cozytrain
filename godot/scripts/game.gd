@@ -1901,16 +1901,28 @@ func _export_sheets(out: String) -> void:
 		L2.glasses = false
 		L2.age = "adult"
 		chars.append(["pengacau_" + k, D.KACAU[k].name, L2])
-	var samples := [["pria", false, "adult", "short"], ["wanita", true, "adult", "long"], ["anak", false, "kid", "spiky"], ["lansia", true, "old", "bun"], ["pria_tas", false, "adult", "side"], ["wanita_kacamata", true, "adult", "bob"]]
+	# 4 penumpang acuan: [id, nama, perempuan, usia, rambut, warna rambut, baju, celana/rok, jaket, rok, kacamata, kulit]
+	var samples := [
+		["wanita", "Penumpang Wanita Dewasa", true, "adult", "long", "5a3a26", "f3a9a0", "4f5d75", "", true, false, "f3dcc8"],
+		["pria", "Penumpang Pria Dewasa", false, "adult", "side", "3b2a20", "7fb6d9", "3d4a5c", "6a8fbf", false, false, "e2ad86"],
+		["kakek", "Penumpang Kakek", false, "old", "bald", "d8d4cc", "e9d28a", "6b4f3a", "8a6a44", false, true, "efc6a4"],
+		["nenek", "Penumpang Nenek", true, "old", "bun", "d8d4cc", "b59ad6", "6a5a7a", "9bc4b8", true, true, "f6d7bd"],
+	]
 	for smp in samples:
 		var L3 := Spr.random_look()
-		L3.fem = smp[1]
-		L3.age = smp[2]
-		L3.style = smp[3]
-		L3.bag = smp[0] == "pria_tas"
-		L3.glasses = smp[0] == "wanita_kacamata" or smp[2] == "old"
-		if smp[2] == "old": L3.hair = "b8b8b8"
-		chars.append(["penumpang_" + smp[0], "Penumpang " + str(smp[0]).replace("_", " "), L3])
+		L3.fem = smp[2]
+		L3.age = smp[3]
+		L3.style = smp[4]
+		L3.hair = smp[5]
+		L3.shirt = smp[6]
+		L3.pants = smp[7]
+		L3.jacket = smp[8] != ""
+		L3.jc = smp[8]
+		L3.skirt = smp[9]
+		L3.glasses = smp[10]
+		L3.skin = smp[11]
+		L3.bag = false
+		chars.append(["penumpang_" + smp[0], smp[1], L3])
 	var poses := [["stand", 0, "happy"], ["walk", 0, "happy"], ["walk", 1, "happy"], ["sit", 0, "happy"], ["work", 0, "happy"], ["lie", 0, "sleepy"], ["stand", 0, "neutral"], ["stand", 0, "angry"]]
 	var idx := []
 	for c in chars:

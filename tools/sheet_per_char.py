@@ -6,12 +6,16 @@ F = lambda s: ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bo
 BG = (251, 243, 228); LN = (90, 62, 43)
 poses = [("stand_happy","Diam"),("walk0_happy","Jalan 1"),("walk1_happy","Jalan 2"),("sit_happy","Duduk"),("work_happy","Bekerja"),("lie_sleepy","Tidur"),("stand_neutral","Datar"),("stand_angry","Marah")]
 idx = json.load(open(f"{src}/index.json"))["chars"]
+only = sys.argv[3] if len(sys.argv) > 3 else ""
 for n, c in enumerate(idx, 1):
+    if only and not c["id"].startswith(only):
+        continue
+    labels = [l if not (c["id"].startswith("penumpang_") and l == "Bekerja") else "Memesan" for _, l in poses]
     imgs = [Image.open(f"{src}/chars/{c['id']}_{p}.png").convert("RGBA") for p, _ in poses]
     H, cell = 600, 380
     im = Image.new("RGB", (80 + cell * 8, H + 230), BG); d = ImageDraw.Draw(im)
     d.text((40, 30), f"Cozy Train - {c['name']}: semua pose", font=F(54), fill=LN)
-    for j, (s, (p, lab)) in enumerate(zip(imgs, poses)):
+    for j, (s, lab) in enumerate(zip(imgs, labels)):
         sc = min((cell - 30) / s.width, (H - 40) / s.height, 1.0)
         t = s.resize((int(s.width * sc), int(s.height * sc)), Image.LANCZOS)
         x, y = 40 + cell * j, 130

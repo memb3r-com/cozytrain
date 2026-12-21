@@ -190,7 +190,7 @@ static func _stand(L: Dictionary, pose: String, f: int, face: String) -> String:
 	var pn: String = C.pn
 	var arm_c: String = C.sh if C.jk == "" else C.jk
 	s += '<g transform="rotate(%s 0 %s)">%s%s</g>' % [-a, hy, _limb(-3, hy, -3, -8, 12, _dark(pn)), _shoe(-1, -1, C.shoe)]
-	if pose == "work":
+	if pose == "work" and not (L.role == "" and L.kacau == ""):
 		s += _limb(4, hy - 50, 26, hy - 34, 10, _dark(arm_c))
 	else:
 		s += '<g transform="rotate(%s 4 %s)">%s</g>' % [a * 0.5, hy - 50, _limb(4, hy - 50, 2, hy - 12, 10, _dark(arm_c))]
@@ -199,7 +199,10 @@ static func _stand(L: Dictionary, pose: String, f: int, face: String) -> String:
 		s += '<path d="M-14 %s L16 %s L20 %s L-16 %s Z" fill="#%s" stroke="%s" stroke-width="2.2" stroke-linejoin="round"/>' % [hy - 4, hy - 4, hy + 26, hy + 26, pn, LN]
 	s += _upper(L, C, hy, face)
 	var tool := _tool(L, pose)
-	if pose == "work":
+	if pose == "work" and L.role == "" and L.kacau == "":
+		# penumpang: angkat tangan memanggil pramugari (memesan)
+		s += _bend([Vector2(6, hy - 50), Vector2(30, hy - 42), Vector2(40, hy - 82)], 10, arm_c) + _hand(41, hy - 87, C.sk)
+	elif pose == "work":
 		s += _limb(6, hy - 50, 30, hy - 40, 10, arm_c) + _hand(32, hy - 40, C.sk)
 		s += tool.replace("@X", "34").replace("@Y", str(hy - 44))
 	else:
