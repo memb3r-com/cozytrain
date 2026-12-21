@@ -328,6 +328,11 @@ static func _tool(L: Dictionary, pose: String) -> String:
 		"tiket_palsu": return '<g transform="translate(@X @Y)"><rect x="-2" y="-12" width="16" height="9" fill="#f6d36b" stroke="%s" stroke-width="1.4" transform="rotate(-20)"/><rect x="0" y="-10" width="16" height="9" fill="#f3a9a0" stroke="%s" stroke-width="1.4" transform="rotate(5)"/></g>' % [LN, LN]
 		"terlarang": return '<g transform="translate(@X @Y)"><rect x="-8" y="-4" width="22" height="18" rx="3" fill="#3a3a3a" stroke="%s" stroke-width="2"/><text x="3" y="11" font-size="13" font-weight="bold" text-anchor="middle" fill="#f6d36b">!</text></g>' % LN
 		"sabotase": return '<g transform="translate(@X @Y) rotate(-35)"><rect x="-2.5" y="-24" width="5" height="26" fill="#9aa4ad" stroke="%s" stroke-width="1.8"/><circle cx="0" cy="-26" r="6" fill="none" stroke="#9aa4ad" stroke-width="4"/></g>' % LN
+	if kc == "gelap" and pose == "work":
+		# mengendap sambil menyembunyikan tiket kosong
+		return '<g transform="translate(@X @Y)"><rect x="-4" y="-10" width="18" height="11" fill="#e8e8e0" stroke="%s" stroke-width="1.6" transform="rotate(-12)"/><path d="M0 -6 L10 -8" stroke="#c9c4bc" stroke-width="1.5"/></g>' % LN
+	if kc != "":
+		return ""
 	if pose != "work":
 		if L.bag and L.role == "" and kc == "":
 			return '<g transform="translate(@X @Y)"><rect x="-6" y="0" width="26" height="20" rx="4" fill="#%s" stroke="%s" stroke-width="2"/><path d="M2 0 v-6 h10 v6" fill="none" stroke="%s" stroke-width="2"/></g>' % [L.bagc, LN, LN]

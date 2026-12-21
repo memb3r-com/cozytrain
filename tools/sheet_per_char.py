@@ -10,7 +10,8 @@ only = sys.argv[3] if len(sys.argv) > 3 else ""
 for n, c in enumerate(idx, 1):
     if only and not c["id"].startswith(only):
         continue
-    labels = [l if not (c["id"].startswith("penumpang_") and l == "Bekerja") else "Memesan" for _, l in poses]
+    alt = {"penumpang_": "Memesan", "pengacau_": "Beraksi"}
+    labels = [next((v for k, v in alt.items() if c["id"].startswith(k) and l == "Bekerja"), l) for _, l in poses]
     imgs = [Image.open(f"{src}/chars/{c['id']}_{p}.png").convert("RGBA") for p, _ in poses]
     H, cell = 600, 380
     im = Image.new("RGB", (80 + cell * 8, H + 230), BG); d = ImageDraw.Draw(im)
