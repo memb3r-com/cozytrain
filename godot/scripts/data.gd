@@ -40,7 +40,7 @@ const DOOR := 60.0            # ruang pintu di ujung gerbong (tanpa kursi)
 const WALK := 200.0           # kecepatan jalan (px/detik nyata)
 
 # ---------------------------------------------------------------- waktu
-const LEG_MIN := 60.0         # menit game perjalanan antarstasiun
+const LEG_MIN := 180.0        # menit game perjalanan antarstasiun (±3 menit nyata di kecepatan 1x)
 const STOP_MIN := 32.0        # menit game berhenti di stasiun
 const MIN_PER_SEC := 1.0      # 1 detik nyata = 1 menit game (kecepatan x1)
 
