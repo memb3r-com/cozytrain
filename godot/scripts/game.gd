@@ -69,7 +69,7 @@ const HOLD_MS := 280
 var auto_zoom := true
 var _zoom_tgt := 0.9
 var _zoom_manual_t := 0.0
-const ZOOM_RUN := 1.12
+const ZOOM_RUN := 1.9        # saat melaju: dalam gerbong memenuhi layar (rel & langit tidak terlihat)
 const ZOOM_STATION := 0.62
 var _mouse_w := Vector2.ZERO
 var _last_mouse := Vector2.ZERO
@@ -385,7 +385,7 @@ func set_comfort(on: bool) -> void:
 
 
 func _tick_zoom(dt: float) -> void:
-	if not auto_zoom or _args.has("zoom") or comfort():
+	if not auto_zoom or _args.has("zoom"):
 		return
 	if _zoom_manual_t > 0:
 		_zoom_manual_t -= dt
@@ -396,13 +396,10 @@ func _tick_zoom(dt: float) -> void:
 	var z := cam.zoom.x
 	if absf(z - _zoom_tgt) < 0.002:
 		return
-	var nz := lerpf(z, _zoom_tgt, clampf(dt * 1.6, 0, 1))
-	nz = move_toward(z, nz, dt * 0.6)
-	var c := cam.position.x
-	if _drag_p == null and not _press and _pan_idle > 6.0 and S.phase == "run" and not near and player and is_instance_valid(player):
-		c = lerpf(c, player.global_position.x, clampf(dt * 1.2, 0, 1))   # ikuti pemain saat dekat
+	# perubahan zoom pelan & halus (lebih pelan lagi di Mode Nyaman)
+	var nz := lerpf(z, _zoom_tgt, clampf(dt * (0.9 if comfort() else 1.6), 0, 1))
+	nz = move_toward(z, nz, dt * (0.35 if comfort() else 0.6))
 	cam.zoom = Vector2(nz, nz)
-	cam.position.x = c
 	_clamp_cam()
 
 
@@ -1381,7 +1378,7 @@ func action_hint() -> String:
 	var j := _find_job(player, true, 220.0)
 	if j.is_empty():
 		if is_server(player) and _missing_cart_req(player):
-			return "Keranjang kosong — ke Gerbong Makan"
+			return "Isi di Gerbong Makan"
 		return ""
 	match j.t:
 		"restock": return "Isi keranjang"
@@ -2243,7 +2240,7 @@ func _tap(wp: Vector2) -> void:
 
 func _zoom_at(screen_p: Vector2, f: float) -> void:
 	var before := get_canvas_transform().affine_inverse() * screen_p
-	var z := clampf(cam.zoom.x * f, 0.5, 1.5)
+	var z := clampf(cam.zoom.x * f, 0.5, 2.1)
 	cam.zoom = Vector2(z, z)
 	_view()
 	var after := get_canvas_transform().affine_inverse() * screen_p
@@ -2254,7 +2251,10 @@ func _zoom_at(screen_p: Vector2, f: float) -> void:
 func _cam_y() -> float:
 	var z := cam.zoom.x
 	var near_plat := absf(plat_off) < 4000.0
-	return (660.0 + (1.0 - z) * 30.0) if near_plat else (640.0 - (1.0 - z) * 40.0)
+	var y0 := (660.0 + (1.0 - z) * 30.0) if near_plat else (640.0 - (1.0 - z) * 40.0)
+	# makin dekat, makin dipusatkan ke ruang dalam gerbong (HUD atas & tombol bawah ikut diperhitungkan)
+	var t := clampf((z - 1.0) / (ZOOM_RUN - 1.0), 0.0, 1.0)
+	return lerpf(y0, (D.CAR_TOP + D.CAR_BOT) / 2.0 + 30.0, t)
 
 
 func _clamp_cam() -> void:

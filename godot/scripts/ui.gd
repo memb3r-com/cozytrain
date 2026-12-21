@@ -364,7 +364,7 @@ func refresh_action() -> void:
 	if g.is_server(g.player):
 		t += "\nKeranjang %d/%d" % [g.cart_count(g.player), g.cart_cap(g.player)]
 	act_btn.text = t
-	act_btn.disabled = h == "" or h == "Bekerja..." or h.begins_with("Keranjang kosong")
+	act_btn.disabled = h == "" or h == "Bekerja..." or h == "Isi di Gerbong Makan"
 
 
 func _nav(id: String) -> void:
@@ -825,7 +825,7 @@ func _sheet_settings(title: Label, info: Label, list: VBoxContainer) -> void:
 		g.set_comfort(not g.comfort())
 		toast("Mode Nyaman aktif" if g.comfort() else "Mode Nyaman mati: efek gerak penuh")
 		_reopen()))
-	var cl := lbl("Mode Nyaman mengurangi gerakan yang bisa bikin pusing: tanpa getaran kereta, rel & pemandangan bergeser pelan, tanpa zoom otomatis, kamera tidak bergerak sendiri.", 24, Color("7a6050"), true)
+	var cl := lbl("Mode Nyaman mengurangi gerakan yang bisa bikin pusing: tanpa getaran kereta, rel & pemandangan bergeser pelan, zoom berubah pelan (dekat saat melaju, jauh saat di stasiun).", 24, Color("7a6050"), true)
 	cl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cl.custom_minimum_size.x = 400
 	list.add_child(cl)
