@@ -1302,8 +1302,11 @@ func hire(role: String) -> void:
 	if int(S.lv) < int(cd.lv):
 		toast("Terbuka di Level %d" % cd.lv)
 		return
-	if crew_count(role) >= int(cd.max):
-		toast("Maksimal %d %s" % [cd.max, cd.name])
+	if crew_count(role) >= crew_max(role):
+		if role in D.HOSTS:
+			toast("Tiap 5 gerbong hanya 1 %s%s" % [cd.name, " (kamu sudah memerankannya)" if prole() == role else ""])
+		else:
+			toast("Maksimal %d %s" % [cd.max, cd.name])
 		return
 	if STATION_CREW.has(role) and station_wagon(role) < 0:
 		toast("%s butuh %s dulu" % [cd.name, "Gerbong Makan" if role == "barista" else "Gerbong Restorasi atau Gerbong Makan"])
@@ -1342,6 +1345,14 @@ func fire(role: String) -> void:
 
 ## Kru yang hanya bekerja di gerbongnya sendiri (tidak mendatangi penumpang).
 const STATION_CREW := {"barista": ["kopi", "teh", "es"], "koki": ["nasi", "geprek", "sup", "rendang", "cuanki"]}
+
+
+## Batas kru: pramugari & pramugara masing-masing 1 per 5 gerbong (karakter utama ikut dihitung).
+func crew_max(role: String) -> int:
+	if role in D.HOSTS:
+		var per := int(ceil(S.wagons.size() / 5.0))
+		return maxi(0, per - (1 if prole() == role else 0))
+	return int(D.CREW[role].max)
 
 
 func station_wagon(role: String) -> int:

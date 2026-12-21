@@ -760,7 +760,7 @@ func _sheet_crew(title: Label, info: Label, tabs: HBoxContainer, list: VBoxConta
 			var have: int = g.crew_count(role)
 			var locked := int(g.S.lv) < int(cd.lv)
 			var right := []
-			right.append(lbl("%d / %d" % [have, cd.max], 28))
+			right.append(lbl(("Kamu + %d / %d" if role in D.HOSTS and g.prole() == role else "%d / %d") % [have, g.crew_max(role)], 28))
 			if role == "masinis":
 				right.append(lbl("Lv. masinis %d" % int(g.S.masinis_lv), 22, D.C_TEXT, true))
 				var mc := 300000 * int(g.S.masinis_lv)
@@ -776,7 +776,7 @@ func _sheet_crew(title: Label, info: Label, tabs: HBoxContainer, list: VBoxConta
 			else:
 				right.append(btn("Rekrut %s" % D.short(cd.cost), D.C_GREEN, func():
 					g.hire(role)
-					_reopen(), have >= int(cd.max)))
+					_reopen(), have >= g.crew_max(role)))
 				if have > 0:
 					right.append(btn("Pecat", D.C_PINK, func():
 						g.fire(role)
