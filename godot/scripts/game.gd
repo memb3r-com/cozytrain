@@ -108,6 +108,7 @@ func _ready() -> void:
 	Train.ws = S.wagons
 	_rebuild_lights()
 	_spawn_crew_all()
+	trim_hosts()
 	_spawn_player()
 	if S.phase == "stop":
 		_spawn_left = _plat_count()
@@ -179,6 +180,14 @@ func _ready() -> void:
 				p.bubble = "koper"
 				cam.position.x = p.position.x
 				break
+	if _args.has("hosttest"):
+		for r in ["pramugari", "pramugari", "pramugara", "pramugara"]:
+			var c := {"role": r, "name": "X", "look": Spr.random_look(r)}
+			S.crew.append(c)
+			_spawn_crew(c)
+		print("HOST before ", crew_count("pramugari"), crew_count("pramugara"))
+		trim_hosts()
+		print("HOST after ", crew_count("pramugari"), crew_count("pramugara"), " nodes ", crew.filter(func(c): return c.d.role in D.HOSTS).size())
 	if _args.has("popup"):
 		ui.popup("Naik Level!", "Naik ke Level 2! +5 Diamond\nTerbuka: Gerbong Bagasi, Gerbong Barang, Kondektur, Barista Kereta, Petugas Keamanan, Petugas Tiket, Upgrade Ekonomi Premium")
 	if _args.has("shot"):
@@ -1347,6 +1356,53 @@ func fire(role: String) -> void:
 const STATION_CREW := {"barista": ["kopi", "teh", "es"], "koki": ["nasi", "geprek", "sup", "rendang", "cuanki"]}
 
 
+## Wilayah kerja pramugari/pramugara AI: tiap orang memegang satu blok 5 gerbong.
+## Blok pertama dipegang karakter utama kalau perannya sama.
+func host_block(n: Npc) -> int:
+	if n.kind == "player":
+		return 0
+	var role: String = n.d.get("role", "")
+	var k := 1 if prole() == role else 0
+	for c in crew:
+		if c == n: return k
+		if c.d.get("role", "") == role: k += 1
+	return k
+
+
+func _in_zone(n: Npc, x: float) -> bool:
+	if n.kind == "player" or not (n.d.get("role", "") in D.HOSTS):
+		return true
+	var b := host_block(n)
+	var lo := b * 5 + 1
+	var hi := mini(lo + 4, S.wagons.size())
+	if lo > S.wagons.size():
+		return false
+	return x >= Train.car_x(lo) - 20 and x <= Train.car_x(hi) + Train.car_w(hi) + 20
+
+
+## Pramugari & pramugara berlebih (lebih dari 1 per 5 gerbong) dipulangkan.
+func trim_hosts() -> void:
+	for role in D.HOSTS:
+		var extra := crew_count(role) - crew_max(role)
+		while extra > 0:
+			var idx := -1
+			for i in range(S.crew.size() - 1, -1, -1):
+				if S.crew[i].role == role:
+					idx = i
+					break
+			if idx < 0: break
+			var rec: Dictionary = S.crew[idx]
+			S.crew.remove_at(idx)
+			for c in crew.duplicate():
+				if c.d.get("rec") == rec:
+					_release(c)
+					crew.erase(c)
+					var t := trolley_of(c)
+					if t: t.queue_free()
+					c.queue_free()
+			extra -= 1
+
+
 ## Batas kru: pramugari & pramugara masing-masing 1 per 5 gerbong (karakter utama ikut dihitung).
 func crew_max(role: String) -> int:
 	if role in D.HOSTS:
@@ -1423,6 +1479,7 @@ func prole() -> String:
 
 func set_player_role(r: String) -> void:
 	S.prole = r
+	trim_hosts()
 	if player and is_instance_valid(player):
 		_release(player)
 		player_q.clear()
@@ -1778,7 +1835,7 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 					continue           # ambil dulu di Gerbong Makan
 				var dd := absf(p.position.x - x)
 				if p.d.get("called", false): dd *= 0.2      # dipanggil pramugari: prioritas
-				if dd < bd and dd <= reach:
+				if dd < bd and dd <= reach and _in_zone(n, p.position.x):
 					bd = dd
 					best = {"t": "req", "o": p}
 	# ngobrol dengan penumpang (hanya saat kamu yang memilih)
@@ -1793,7 +1850,7 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 	if role in D.HOSTS:
 		for p in passengers:
 			var px := absf(p.position.x - x)
-			if px > reach: continue
+			if px > reach or not _in_zone(n, p.position.x): continue
 			if p.d.get("greet", false) and p.d.get("gby") == null and p.d.state in ["board", "seated", "lost"] and p.get_parent() == root:
 				if px * 0.5 < bd:
 					bd = px * 0.5
@@ -1809,7 +1866,7 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 		for k in kacau:
 			if not k.d.caught and k.d.claim == null and not k.d.get("called", false) and k.d.get("cby") == null and k.d.get("seen", true):
 				var kx := absf(k.position.x - x)
-				if kx <= reach and kx * 0.6 < bd:
+				if kx <= reach and _in_zone(n, k.position.x) and kx * 0.6 < bd:
 					bd = kx * 0.6
 					best = {"t": "call", "o": k}
 	# isi keranjang di Gerbong Makan: kalau dekat konter (manual) atau ada pesanan yang barangnya habis
@@ -1826,7 +1883,7 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 		for t in trash:
 			if t.claim == null:
 				var dd2: float = absf(t.x - x) * (0.9 if n.kind != "player" else 1.3)
-				if dd2 < bd and absf(t.x - x) <= reach:
+				if dd2 < bd and absf(t.x - x) <= reach and _in_zone(n, t.x):
 					bd = dd2
 					best = {"t": "trash", "o": t}
 	if n.kind != "player" or manual:
@@ -1837,14 +1894,14 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 					if c in cats: ok = true
 				if ok:
 					var dd3 := absf(k.position.x - x) * (0.1 if k.d.get("called", false) else 0.5)
-					if dd3 < bd and absf(k.position.x - x) <= reach:
+					if dd3 < bd and absf(k.position.x - x) <= reach and _in_zone(n, k.position.x):
 						bd = dd3
 						best = {"t": "kacau", "o": k}
 		if "repair" in cats:
 			for dd in dmg:
 				if dd.claim == null:
 					var d4: float = absf(dd.x - x)
-					if d4 < bd and d4 <= reach:
+					if d4 < bd and d4 <= reach and _in_zone(n, dd.x):
 						bd = d4
 						best = {"t": "repair", "o": dd}
 	return best
@@ -2316,6 +2373,7 @@ func sell_wagon(idx: int) -> void:
 	var shift := Train.car_w(wi) + D.GAP
 	S.wagons.remove_at(idx)
 	S.money += refund
+	call_deferred("trim_hosts")
 	# geser semua yang ada di gerbong setelahnya
 	for t in trash.duplicate():
 		if t.wi == wi:
