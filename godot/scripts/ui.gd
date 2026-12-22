@@ -306,98 +306,92 @@ func refresh_speed() -> void:
 # ---------------------------------------------------------------- tombol bawah
 func _build_nav() -> void:
 	var hb := HBoxContainer.new()
-	hb.anchor_left = 0.5
-	hb.anchor_right = 0.5
+	# lebar menyesuaikan layar: di antara joystick (kiri) & tombol aksi (kanan)
+	hb.anchor_left = 0
+	hb.anchor_right = 1
 	hb.anchor_top = 1
 	hb.anchor_bottom = 1
-	hb.offset_left = -880
-	hb.offset_right = 880
-	hb.offset_top = -138
-	hb.offset_bottom = -20
+	hb.offset_left = 60
+	hb.offset_right = -470
+	hb.offset_top = -112
+	hb.offset_bottom = -18
 	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("separation", 22)
+	hb.add_theme_constant_override("separation", 14)
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hb)
-	var items := [["serve", "Melayani", D.C_GREEN], ["clean", "Bersihkan", D.C_BLUE], ["crew", "Karyawan", D.C_ORANGE], ["up", "Upgrade", D.C_YELLOW], ["wagon", "Gerbong", D.C_CREAM]]
+	var items := [["serve", "Layani", D.C_GREEN], ["clean", "Bersih", D.C_BLUE], ["crew", "Kru", D.C_ORANGE], ["up", "Upgrade", D.C_YELLOW], ["wagon", "Gerbong", D.C_CREAM]]
 	for it in items:
 		var id: String = it[0]
-		var b := btn(it[1], it[2], func(): _nav(id), false, 34)
-		b.icon = Spr.icon(id if id != "clean" else "broom", 64)
-		b.custom_minimum_size = Vector2(300, 104)
-		b.add_theme_constant_override("h_separation", 12)
+		var b := btn(it[1], it[2], func(): _nav(id), false, 26)
+		b.icon = Spr.icon(id if id != "clean" else "broom", 46)
+		b.custom_minimum_size = Vector2(150, 90)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.clip_text = true
+		b.add_theme_constant_override("h_separation", 8)
 		b.expand_icon = false
 		hb.add_child(b)
 		nav[id] = b
-		var badge := lbl("", 22, Color.WHITE)
+		var badge := lbl("", 20, Color.WHITE)
 		badge.add_theme_stylebox_override("normal", sb(D.C_RED, 14, 3, false))
-		badge.position = Vector2(262, -14)
+		badge.anchor_left = 1
+		badge.anchor_right = 1
+		badge.offset_left = -34
+		badge.offset_top = -14
 		badge.visible = false
 		b.add_child(badge)
 		nav_badge[id] = badge
 
 
 # ---------------------------------------------------------------- kontrol karakter utama
+func _round(b: Button, r: int) -> void:
+	for st in ["normal", "focus", "hover", "pressed", "disabled"]:
+		var sbx: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
+		sbx.set_corner_radius_all(r)
+		b.add_theme_stylebox_override(st, sbx)
+
+
+## Tombol bulat di pojok kanan bawah (posisi relatif ke pojok, ikut area aman layar).
+func _corner_btn(t: String, col: Color, cx: float, cy: float, w: float, h: float, fs: int) -> Button:
+	var b: Button = btn(t, col, func(): pass, false, fs)
+	b.anchor_left = 1
+	b.anchor_right = 1
+	b.anchor_top = 1
+	b.anchor_bottom = 1
+	b.offset_left = cx - w / 2
+	b.offset_right = cx + w / 2
+	b.offset_top = cy - h / 2
+	b.offset_bottom = cy + h / 2
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.clip_text = false
+	_round(b, int(minf(w, h) / 2))
+	root.add_child(b)
+	return b
+
+
 func _build_controls() -> void:
+	# kiri bawah: joystick
 	joy_ctl = Control.new()
 	joy_ctl.set_script(JoyDraw)
 	joy_ctl.g = g
 	joy_ctl.anchor_top = 1
 	joy_ctl.anchor_bottom = 1
-	joy_ctl.offset_left = 30
-	joy_ctl.offset_top = -420
-	joy_ctl.offset_right = 270
-	joy_ctl.offset_bottom = -180
+	joy_ctl.offset_left = 40
+	joy_ctl.offset_top = -380
+	joy_ctl.offset_right = 280
+	joy_ctl.offset_bottom = -140
 	root.add_child(joy_ctl)
-	act_btn = btn("Aksi", D.C_GREEN, func(): g.player_action(), false, 30)
-	act_btn.anchor_left = 1
-	act_btn.anchor_right = 1
-	act_btn.anchor_top = 1
-	act_btn.anchor_bottom = 1
-	act_btn.offset_left = -290
-	act_btn.offset_right = -40
-	act_btn.offset_top = -360
-	act_btn.offset_bottom = -200
-	act_btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for st in ["normal", "focus", "hover", "pressed", "disabled"]:
-		var sbx: StyleBoxFlat = act_btn.get_theme_stylebox(st).duplicate()
-		sbx.set_corner_radius_all(80)
-		act_btn.add_theme_stylebox_override(st, sbx)
-	root.add_child(act_btn)
-	menu_btn = btn("Menu Troli", D.C_YELLOW, func():
-		open_tray(), false, 24)
-	menu_btn.anchor_left = 1
-	menu_btn.anchor_right = 1
-	menu_btn.anchor_top = 1
-	menu_btn.anchor_bottom = 1
-	menu_btn.offset_left = -270
-	menu_btn.offset_right = -60
-	menu_btn.offset_top = -430
-	menu_btn.offset_bottom = -372
-	root.add_child(menu_btn)
-	# tombol gerak bebas: lari (tahan), loncat, pukul / lempar
-	var mk := func(t: String, col: Color, l: float, tp: float) -> Button:
-		var b: Button = btn(t, col, func(): pass, false, 24)
-		b.anchor_left = 1
-		b.anchor_right = 1
-		b.anchor_top = 1
-		b.anchor_bottom = 1
-		b.offset_left = l
-		b.offset_right = l + 150
-		b.offset_top = tp
-		b.offset_bottom = tp + 76
-		for st in ["normal", "focus", "hover", "pressed", "disabled"]:
-			var sbx: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
-			sbx.set_corner_radius_all(40)
-			b.add_theme_stylebox_override(st, sbx)
-		root.add_child(b)
-		return b
-	var rb: Button = mk.call("Lari", D.C_CREAM2, -470.0, -300.0)
+	# kanan bawah: satu tombol aksi besar + tombol kecil di sekelilingnya
+	act_btn = _corner_btn("Aksi", D.C_GREEN, -150, -230, 220, 220, 28)
+	act_btn.pressed.connect(func(): g.player_action())
+	var jb := _corner_btn("Loncat", D.C_YELLOW, -355, -140, 120, 120, 22)
+	jb.button_down.connect(func(): g.player_jump())
+	var rb := _corner_btn("Lari", D.C_CREAM2, -370, -290, 120, 120, 22)
 	rb.button_down.connect(func(): run_held = true)
 	rb.button_up.connect(func(): run_held = false)
-	var jb: Button = mk.call("Loncat", D.C_YELLOW, -470.0, -214.0)
-	jb.button_down.connect(func(): g.player_jump())
-	punch_btn = mk.call("Pukul", D.C_PINK, -630.0, -258.0)
+	punch_btn = _corner_btn("Pukul", D.C_PINK, -300, -425, 120, 100, 22)
 	punch_btn.button_down.connect(func(): g.player_punch())
+	menu_btn = _corner_btn("Troli", D.C_YELLOW, -115, -405, 170, 80, 22)
+	menu_btn.pressed.connect(func(): open_tray())
 	refresh_action()
 
 
@@ -527,15 +521,16 @@ func refresh_action() -> void:
 	if act_btn == null or g == null or g.player == null:
 		return
 	var h: String = g.action_hint()
-	var t: String = h if h != "" else D.CREW[g.prole()].name
-	if g.is_server(g.player):
-		t += "\nKeranjang %d/%d" % [g.cart_count(g.player), g.cart_cap(g.player)]
-	act_btn.text = t
-	if punch_btn: punch_btn.text = "Lempar" if g.held_prop else "Pukul"
+	# tombol adaptif: hanya muncul kalau ada yang bisa dilakukan
+	act_btn.text = h
+	act_btn.visible = h != ""
+	act_btn.disabled = h == "Bekerja..." or h == "Isi di Gerbong Makan"
+	if punch_btn:
+		punch_btn.text = "Lempar" if g.held_prop else "Pukul"
+		punch_btn.visible = g.held_prop != null or g.someone_near(g.player, 230.0)
 	if menu_btn:
 		menu_btn.visible = g.is_server(g.player)
-		menu_btn.text = "Menu Troli"
-	act_btn.disabled = h == "" or h == "Bekerja..." or h == "Isi di Gerbong Makan"
+		menu_btn.text = "Troli %d/%d" % [g.cart_count(g.player), g.cart_cap(g.player)]
 
 
 func _nav(id: String) -> void:
@@ -561,7 +556,7 @@ func _nav_style() -> void:
 		var s := sb(c.lightened(0.15) if on else c, 22, 7 if on else 4)
 		if on: s.border_color = Color("fff4b0")
 		b.add_theme_stylebox_override("normal", s)
-		b.text = ("Melayani" if id == "serve" else "Bersihkan") + (" (Auto)" if on else "")
+		b.text = ("Layani" if id == "serve" else "Bersih") + (" · A" if on else "")
 
 
 # ---------------------------------------------------------------- per frame

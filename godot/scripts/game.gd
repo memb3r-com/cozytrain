@@ -69,7 +69,7 @@ const HOLD_MS := 280
 var auto_zoom := true
 var _zoom_tgt := 0.9
 var _zoom_manual_t := 0.0
-const ZOOM_RUN := 1.9        # saat melaju: dalam gerbong memenuhi layar (rel & langit tidak terlihat)
+const ZOOM_RUN := 2.1        # saat melaju: dalam gerbong memenuhi layar (rel & langit tidak terlihat)
 const ZOOM_STATION := 0.62
 var _mouse_w := Vector2.ZERO
 var _last_mouse := Vector2.ZERO
@@ -285,7 +285,7 @@ func _build_scene() -> void:
 	cmod = CanvasModulate.new()
 	add_child(cmod)
 	cam = Camera2D.new()
-	cam.zoom = Vector2(0.9, 0.9)
+	cam.zoom = Vector2(ZOOM_RUN, ZOOM_RUN)
 	add_child(cam)
 	plat_back = Node2D.new()
 	var pback: Node2D = plat_back
@@ -527,8 +527,8 @@ func _tick_zoom(dt: float) -> void:
 	if _zoom_manual_t > 0:
 		_zoom_manual_t -= dt
 		return
-	var near: bool = S.phase == "stop" or (S.phase == "run" and leg_len() - float(S.pt) < 6.0)
-	var leaving: bool = S.phase == "run" and float(S.pt) < 3.0
+	var near: bool = S.phase == "stop" or (S.phase == "run" and leg_len() - float(S.pt) < 3.0)
+	var leaving: bool = S.phase == "run" and float(S.pt) < 1.5
 	_zoom_tgt = ZOOM_STATION if (near or leaving) else ZOOM_RUN
 	var z := cam.zoom.x
 	if absf(z - _zoom_tgt) < 0.002:
@@ -641,7 +641,7 @@ func _plat_count() -> int:
 	for i in S.wagons.size():
 		free += _free_seats(i + 1)
 	var base := 2 + int(S.lv / 2) + int((float(S.rating) - 3.0) * 2.0)
-	return clampi(mini(base, free + 3), 1, 14)
+	return clampi(maxi(base, free), 1, 60)  # penumpang dibuat penuh
 
 
 func _depart() -> void:
@@ -885,14 +885,13 @@ func board(p: Npc, wi: int) -> void:
 	var near := 1e9
 	for k in ss.size():
 		if not seat_occ.has("%d:%d" % [wi, k]):
-			var dd := absf(ss[k].fx - p.position.x) + (0.0 if ss[k].get("pref", true) else 3000.0) - (900.0 if seat_color(wi, k) == cloth_of(p) else 0.0)
+			var dd := absf(ss[k].fx - p.position.x) + (0.0 if ss[k].get("pref", true) else 3000.0)
 			if dd < near:
 				near = dd
 				si = k
 	if si < 0:
 		return
 	seat_occ["%d:%d" % [wi, si]] = p
-	_color_bonus(p, wi, si)
 	waiting.erase(p)
 	passengers.append(p)
 	p.d.wi = wi
@@ -2664,11 +2663,7 @@ func _setup_play() -> void:
 	fx_node.g = self
 	fx_node.z_index = 4
 	root.add_child(fx_node)
-	var kinds := ["bantal", "koran", "kardus", "belanja", "tote", "bantal", "koran"]
-	for i in range(1, S.wagons.size() + 1):
-		if Train.kind_of(S.wagons[i - 1]) in ["seat", "special"] or S.wagons[i - 1].type == "makan":
-			for k in (2 if randf() < 0.5 else 1):
-				_spawn_prop(kinds.pick_random(), Train.car_x(i) + randf_range(120, Train.car_w(i) - 120))
+	# benda bebas (bantal, koran, kardus…) dihapus: yang bisa diangkat hanya tas bagasi penumpang
 
 
 func _spawn_prop(kind: String, x: float) -> Node2D:
@@ -2826,6 +2821,14 @@ func player_punch() -> void:
 		get_tree().create_timer(0.12).timeout.connect(func(): if is_instance_valid(t): hit_npc(t, 1.0))
 
 
+func someone_near(by: Npc, reach: float) -> bool:
+	if by == null or not is_instance_valid(by): return false
+	for n in passengers + crew + kacau:
+		if is_instance_valid(n) and n != by and not n.dead and n.get_parent() == root and absf(n.position.x - by.position.x) < reach and absf(n.position.y - by.position.y) < 200:
+			return true
+	return false
+
+
 func _punch_target(by: Npc, reach: float) -> Npc:
 	var best: Npc = null
 	var bd := reach
@@ -2923,39 +2926,9 @@ func _tick_play(dt: float) -> void:
 		player.anim_k = 0.55 if running else 1.0
 
 
-# ================================================================ ala Diner Dash: warna kursi, combo, target perjalanan
+# ================================================================ ala Diner Dash: combo, target perjalanan
 var _combo := 0
 var _combo_last := -1e9
-var _match_streak := 0
-
-
-func cloth_of(p: Npc) -> int:
-	var c: int = p.L.get("cloth", -1)
-	if c >= 0: return c
-	match p.art:
-		"penumpang_wanita": return 0
-		"penumpang_pria": return 6
-	return -99
-
-
-## warna kursi (indeks CLOTH) atau -1 untuk kursi tanpa warna
-func seat_color(wi: int, si: int) -> int:
-	if wi < 1 or wi > S.wagons.size(): return -1
-	if not (Train.kind_of(S.wagons[wi - 1]) in ["seat", "special"]): return -1
-	return D.MATCH[(wi * 3 + si) % D.MATCH.size()]
-
-
-func _color_bonus(p: Npc, wi: int, si: int) -> void:
-	if seat_color(wi, si) != cloth_of(p):
-		return
-	_match_streak += 1
-	var bonus := 2000.0 * mini(_match_streak, 5)
-	earn(bonus, p.position + Vector2(0, -280), false)
-	p.d.mood = clampf(float(p.d.mood) + 6, 0, 100)
-	var pp := p
-	get_tree().create_timer(1.0).timeout.connect(func():
-		if is_instance_valid(pp):
-			float_text(pp.global_position + Vector2(0, -300), "Warna cocok x%d! +%s" % [_match_streak, D.rp(bonus)], D.C_GREEN))
 
 
 func trip_target() -> float:
@@ -2973,7 +2946,6 @@ func _trip_result() -> void:
 	else:
 		ui_trip(0, got, t, 0)
 	S.leg_earn = 0.0
-	_match_streak = 0
 
 
 func ui_trip(stars: int, got: float, t: float, bonus: float) -> void:
@@ -3308,7 +3280,7 @@ func _tap(wp: Vector2) -> void:
 
 func _zoom_at(screen_p: Vector2, f: float) -> void:
 	var before := get_canvas_transform().affine_inverse() * screen_p
-	var z := clampf(cam.zoom.x * f, 0.5, 2.1)
+	var z := clampf(cam.zoom.x * f, 0.5, ZOOM_RUN)
 	cam.zoom = Vector2(z, z)
 	_view()
 	var after := get_canvas_transform().affine_inverse() * screen_p

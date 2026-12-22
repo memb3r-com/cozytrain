@@ -442,7 +442,7 @@ func _draw() -> void:
 	var top := _top()
 	_draw_bag()
 	# hati kesabaran (ala Diner Dash) untuk penumpang yang duduk
-	if kind == "pass" and d.get("state", "") == "seated" and g:
+	if kind == "pass" and d.get("state", "") == "seated" and g and d.get("req", "") == "":
 		var hn := int(ceil(float(d.get("mood", 60)) / 20.0))
 		for k in 5:
 			var hc := Vector2((k - 2) * 17.0, top - 12.0)

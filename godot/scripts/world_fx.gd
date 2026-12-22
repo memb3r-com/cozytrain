@@ -21,17 +21,6 @@ func _draw() -> void:
 			draw_rect(Rect2(r.position + Vector2(10, 30), Vector2(r.size.x - 20, 120)), Color("cfe6f2"))
 			draw_rect(r, D.C_LINE, false, 4)
 			draw_circle(Vector2(r.end.x - 14, r.position.y + r.size.y * 0.55), 5, Color("e8c86a"))
-	# warna kursi: pita kecil di sandaran (dudukkan penumpang berbaju sama = bonus)
-	for i in range(1, n + 1):
-		var ss := Train.seats(i, g.S.wagons[i - 1])
-		for si in ss.size():
-			var c: int = g.seat_color(i, si)
-			if c < 0: continue
-			var s: Dictionary = ss[si]
-			var p: Vector2 = s.pos + Vector2(-float(s.dir) * 34.0, -128.0)
-			var col: Color = D.MATCH_COL[D.MATCH.find(c)]
-			draw_circle(p, 10, D.C_LINE)
-			draw_circle(p, 8, col)
 	for i in range(1, n + 1):
 		if g.light_off(i):
 			draw_rect(Rect2(Train.car_x(i) + 20, D.CAR_TOP + 10, Train.car_w(i) - 40, D.CAR_BOT - D.CAR_TOP - 10), Color(0.06, 0.07, 0.16, 0.5))
