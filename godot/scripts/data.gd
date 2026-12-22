@@ -117,7 +117,8 @@ const SERVICE_MENU := [
 	{"name": "Kereta Makan (Dining Service)", "w": "makan"},
 ]
 
-const START_WAGONS := [{"type": "penumpang", "tier": "eko"}, {"type": "makan"}, {"type": "penumpang", "tier": "eko"}]
+## Gerbong Makan selalu tepat di belakang lokomotif
+const START_WAGONS := [{"type": "makan"}, {"type": "penumpang", "tier": "eko"}, {"type": "penumpang", "tier": "eko"}]
 const START_MAX_WAGONS := 3
 const MAX_WAGONS_CAP := 12
 const START_MONEY := 200000

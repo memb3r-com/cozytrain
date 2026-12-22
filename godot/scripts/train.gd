@@ -139,11 +139,15 @@ static func plants(i: int) -> Array:
 		for px in [608, 678]:
 			out.append(art_pt(0, k, px + float(WART[k].ox), 0).x)
 		return out
-	if k == "" or not WLAYOUT.has(k) or not WLAYOUT[k].has("plants"):
+	# hanya tanaman pot di lantai (bukan yang di ambang jendela); x di gambar PNG gerbong
+	if k == "" or not FLOOR_PLANTS.has(k):
 		return out
-	for px in WLAYOUT[k].plants:
+	for px in FLOOR_PLANTS[k]:
 		out.append(art_pt(i, k, float(px) + float(WART[k].ox), 0).x)
 	return out
+
+
+const FLOOR_PLANTS := {"eko": [130], "bisnis": [65, 125], "eksekutif": [65], "luxury": [75, 135], "makan": [60, 1305]}
 
 
 ## Kucing di kabin belakang lokomotif (dunia) atau Vector2.INF

@@ -105,6 +105,13 @@ func _ready() -> void:
 		S.min = 12 * 60.0
 		_export_sheets.call_deferred(str(_args.sheets))
 		return
+	# simpanan lama: pindahkan Gerbong Makan ke depan (tepat setelah lokomotif)
+	for wi2 in S.wagons.size():
+		if S.wagons[wi2].type == "makan" and wi2 > 0:
+			var mw = S.wagons[wi2]
+			S.wagons.remove_at(wi2)
+			S.wagons.insert(0, mw)
+			break
 	Train.ws = S.wagons
 	_rebuild_lights()
 	_spawn_crew_all()
@@ -748,6 +755,9 @@ func _depart() -> void:
 		_plat_leave(p, true)
 	waiting.clear()
 	_ensure_fill()
+	for p in passengers:
+		p.d.orders = roll_orders()
+		p.d.cool = randf_range(0, 40)
 	if _args.has("fillcheck"):
 		for i in S.wagons.size():
 			var ssz := Train.seats(i + 1, S.wagons[i]).size()
@@ -897,7 +907,7 @@ func _spawn_waiting() -> void:
 		r = maxi(r, _rank_of_wagon({"type": want}))
 	p.d = {"budget": r, "want": want, "legs": randi_range(1, 3), "mood": 62.0, "lug": randf() < 0.35,
 		"wi": -1, "si": -1, "req": "", "rt": 0.0, "rby": null, "cool": randf_range(5, 15), "state": "plat",
-		"sick": randf() < 0.06, "fare": 0}
+		"sick": randf() < 0.06, "fare": 0, "orders": roll_orders()}
 	# bawaan penumpang (gambar assets/bags): koper untuk yang membawa bagasi, tas kecil untuk sebagian lainnya
 	if p.d.lug:
 		p.d.bag = D.SUITCASES.pick_random()
@@ -1279,7 +1289,13 @@ func _tick_passengers(gm: float) -> void:
 		else:
 			p.d.cool -= gm
 			var rate := 0.05 if not (is_night and w.type == "sleeper") else 0.01
-			if p.d.cool <= 0 and randf() < rate * gm:
+			# bertahap: di stasiun & awal perjalanan kru sibuk menunjukkan kursi + menaikkan bagasi;
+			# pesanan makanan baru muncul setelah kereta berjalan beberapa saat
+			var settled: bool = S.phase == "run" and float(S.pt) >= FOOD_AFTER
+			var can_order: bool = settled and int(p.d.get("orders", 0)) > 0
+			if p.d.sick and settled: can_order = true
+			if can_order and p.d.cool <= 0 and randf() < rate * gm:
+				p.d.orders = int(p.d.get("orders", 0)) - 1
 				_new_req(p, w)
 		# sampah
 		if randf() < D.TRASH_CHANCE * float(info.get("mess", 1.0)) * gm * (1.6 if has_wagon("ternak") else 1.0):
@@ -1289,6 +1305,15 @@ func _tick_passengers(gm: float) -> void:
 		var f := "happy" if m >= 62 else ("neutral" if m >= 35 else "angry")
 		if lying and is_night: f = "sleepy"
 		p.set_face(f)
+
+
+const FOOD_AFTER := 10.0      # menit perjalanan sebelum penumpang mulai memesan
+
+
+## Kebanyakan penumpang kereta tidak membeli apa pun (bawa bekal / merasa mahal); sebagian kecil 1-2 kali.
+static func roll_orders() -> int:
+	var r := randf()
+	return 0 if r < 0.55 else (1 if r < 0.9 else 2)
 
 
 func _new_req(p: Npc, w: Dictionary) -> void:
@@ -2845,7 +2870,7 @@ func near_interact() -> Dictionary:
 		for px in Train.plants(i):
 			if absf(px - x) < bd:
 				bd = absf(px - x)
-				best = {"t": "plant", "label": "Siram tanaman", "x": px, "y": D.CAR_TOP + 200, "k": "%d:%d" % [i, int(px)]}
+				best = {"t": "plant", "label": "Siram tanaman", "x": px, "y": D.FLOOR_Y - 120, "k": "%d:%d" % [i, int(px)]}
 	for i in range(0, S.wagons.size()):
 		var a := Train.car_x(i) + Train.car_w(i)
 		var b := Train.car_x(i + 1)

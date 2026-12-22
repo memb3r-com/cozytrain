@@ -56,6 +56,16 @@ func _process(dt: float) -> void:
 		position = position.lerp(t, 1.0 - exp(-14.0 * dt)) if position.distance_to(t) > 4 else t
 	visible = true
 	z_index = owner_n.z_index + 1
+	# melewati sambungan antar gerbong: ikut agak transparan seperti karakter
+	var tgt := 1.0
+	var n: int = g.S.wagons.size() if g else 0
+	for i in n:
+		var a: float = Train.car_x(i) + Train.car_w(i)
+		var b: float = Train.car_x(i + 1)
+		var x := position.x
+		var dd := 1.0 if (x > a and x < b) else 1.0 - clampf(minf(absf(x - a), absf(x - b)) / 90.0, 0.0, 1.0)
+		tgt = minf(tgt, 1.0 - 0.8 * dd)
+	modulate.a = move_toward(modulate.a, tgt, dt * 4.0) if tgt > modulate.a else tgt
 	queue_redraw()
 
 
