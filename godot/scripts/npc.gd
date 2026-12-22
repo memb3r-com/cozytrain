@@ -68,7 +68,8 @@ var fade := 1.0
 var dead := false
 var held := false
 var say_text := ""         # obrolan (gelembung teks)
-var say_t := 0.0          # sedang diangkat pemain (hold & drop)
+var say_t := 0.0
+var _talk: Node2D          # sedang diangkat pemain (hold & drop)
 
 
 func setup(p_game, p_kind: String, look: Dictionary, p_name := "") -> void:
@@ -207,7 +208,38 @@ func work(dur: float, done: Callable) -> void:
 	set_pose("work")
 
 
+## dipanggil oleh scripts/talk.gd (lapisan atas)
+func draw_say(c: CanvasItem) -> void:
+	if say_t <= 0 or say_text == "" or g == null:
+		return
+	var top := _top() + pivot.position.y
+	if true:
+		var fnt: Font = g.font
+		var fs := 22
+		var tw := minf(fnt.get_string_size(say_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, 300.0)
+		var lines := int(ceil(fnt.get_string_size(say_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / 300.0))
+		var bh := 16.0 + lines * 26.0
+		var by := top - (110.0 if bubble != "" else 30.0) - bh
+		var a := clampf(say_t / 0.3, 0, 1)
+		var rr := Rect2(Vector2(-tw / 2 - 14, by), Vector2(tw + 28, bh))
+		c.draw_colored_polygon(PackedVector2Array([Vector2(-8, by + bh - 1), Vector2(8, by + bh - 1), Vector2(0, by + bh + 14)]), Color(1, 0.98, 0.92, a))
+		var sbx := StyleBoxFlat.new()
+		sbx.bg_color = Color(1, 0.98, 0.92, a)
+		sbx.set_corner_radius_all(16)
+		sbx.border_color = Color(D.C_LINE, a)
+		sbx.set_border_width_all(3)
+		c.draw_style_box(sbx, rr)
+		c.draw_multiline_string(fnt, Vector2(-tw / 2, by + 30), say_text, HORIZONTAL_ALIGNMENT_CENTER, tw, fs, -1, Color(D.C_TEXT, a))
+
+
 func say(t: String, dur := 2.6) -> void:
+	if _talk == null:
+		_talk = Node2D.new()
+		_talk.set_script(load("res://scripts/talk.gd"))
+		_talk.n = self
+		_talk.z_as_relative = false
+		_talk.z_index = 60
+		add_child(_talk)
 	say_text = t
 	say_t = dur
 
@@ -364,23 +396,6 @@ func _draw() -> void:
 		draw_set_transform(Vector2(0, 2), 0, Vector2(1, 0.28))
 		draw_circle(Vector2.ZERO, 46, Color(0, 0, 0, 0.22))
 		draw_set_transform(Vector2.ZERO)
-	if say_t > 0 and say_text != "" and g:
-		var fnt: Font = g.font
-		var fs := 22
-		var tw := minf(fnt.get_string_size(say_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, 300.0)
-		var lines := int(ceil(fnt.get_string_size(say_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / 300.0))
-		var bh := 16.0 + lines * 26.0
-		var by := top - (110.0 if bubble != "" else 30.0) - bh
-		var a := clampf(say_t / 0.3, 0, 1)
-		var rr := Rect2(Vector2(-tw / 2 - 14, by), Vector2(tw + 28, bh))
-		draw_colored_polygon(PackedVector2Array([Vector2(-8, by + bh - 1), Vector2(8, by + bh - 1), Vector2(0, by + bh + 14)]), Color(1, 0.98, 0.92, a))
-		var sbx := StyleBoxFlat.new()
-		sbx.bg_color = Color(1, 0.98, 0.92, a)
-		sbx.set_corner_radius_all(16)
-		sbx.border_color = Color(D.C_LINE, a)
-		sbx.set_border_width_all(3)
-		draw_style_box(sbx, rr)
-		draw_multiline_string(fnt, Vector2(-tw / 2, by + 30), say_text, HORIZONTAL_ALIGNMENT_CENTER, tw, fs, -1, Color(D.C_TEXT, a))
 	if bubble != "":
 		var c := Vector2(10 * facing, top - 38)
 		draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 22), c + Vector2(8, 22), c + Vector2(-6 * facing, 40)]), Color.WHITE)

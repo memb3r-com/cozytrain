@@ -28,6 +28,10 @@ var _portraits := {}
 var joy_ctl: Control
 var act_btn: Button
 var menu_btn: Button
+var sheet_sc: ScrollContainer
+var _sdrag := false
+var _sdrag_y := 0.0
+var _sdrag_moved := 0.0
 var tray: Control
 var tray_ghost: TextureRect
 const TrayCard := preload("res://scripts/tray_card.gd")
@@ -658,6 +662,7 @@ func open_sheet(kind: String, arg := 0) -> void:
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vb.add_child(sc)
+	sheet_sc = sc
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 10)
@@ -671,6 +676,29 @@ func open_sheet(kind: String, arg := 0) -> void:
 		"role": _sheet_role(title, info, list)
 		"troli": _sheet_troli(title, info, list)
 	g.tf.focus = arg + 1 if kind == "wagon" else -1
+
+
+## Geser daftar panel dengan jari (seret ke atas/bawah), juga roda mouse.
+func _input(ev: InputEvent) -> void:
+	if sheet == null or sheet_sc == null or not is_instance_valid(sheet_sc):
+		return
+	var r := sheet_sc.get_global_rect()
+	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+		if ev.pressed and r.has_point(ev.position):
+			_sdrag = true
+			_sdrag_y = ev.position.y
+			_sdrag_moved = 0.0
+		elif not ev.pressed:
+			if _sdrag and _sdrag_moved > 18:
+				get_viewport().set_input_as_handled()      # seret, bukan ketuk tombol
+			_sdrag = false
+	elif ev is InputEventMouseMotion and _sdrag:
+		var dy: float = ev.position.y - _sdrag_y
+		_sdrag_y = ev.position.y
+		_sdrag_moved += absf(dy)
+		sheet_sc.scroll_vertical -= int(dy)
+		if _sdrag_moved > 18:
+			get_viewport().set_input_as_handled()
 
 
 func close_sheet() -> void:

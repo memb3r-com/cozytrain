@@ -199,6 +199,32 @@ func _ready() -> void:
 		var x0 := player.position.x
 		await get_tree().create_timer(float(_args.idletest)).timeout
 		print("IDLE moved ", absf(player.position.x - x0), " busy ", player.busy)
+	if _args.has("saytest"):
+		await get_tree().create_timer(1.0).timeout
+		someone_say_test()
+	if _args.has("scrolltest"):
+		ui.open_sheet("crew")
+		await get_tree().create_timer(0.5).timeout
+		var r: Rect2 = ui.sheet_sc.get_global_rect()
+		var p0 := r.get_center()
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = true
+		e.position = p0
+		get_viewport().push_input(e)
+		for k in 10:
+			var m := InputEventMouseMotion.new()
+			m.position = p0 - Vector2(0, 30 * (k + 1))
+			m.button_mask = MOUSE_BUTTON_MASK_LEFT
+			get_viewport().push_input(m)
+			await get_tree().process_frame
+		var u := InputEventMouseButton.new()
+		u.button_index = MOUSE_BUTTON_LEFT
+		u.position = p0 - Vector2(0, 300)
+		get_viewport().push_input(u)
+		await get_tree().process_frame
+		print("SCROLL ", ui.sheet_sc.scroll_vertical, " open ", ui.sheet != null)
+		someone_say_test()
 	if _args.has("popup"):
 		ui.popup("Naik Level!", "Naik ke Level 2! +5 Diamond\nTerbuka: Gerbong Bagasi, Gerbong Barang, Kondektur, Barista Kereta, Petugas Keamanan, Petugas Tiket, Upgrade Ekonomi Premium")
 	if _args.has("shot"):
@@ -1531,6 +1557,11 @@ func set_player_role(r: String) -> void:
 
 ## Tugas yang boleh dikerjakan karakter utama sesuai job desk perannya.
 # ---------------------------------------------------------------- troli (benda terpisah dari karakter)
+func someone_say_test() -> void:
+	for c in crew:
+		if c.d.role == "barista": c.say("Gerbong makan aman?", 30)
+
+
 func money_int() -> int:
 	return int(S.money)
 
