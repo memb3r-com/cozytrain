@@ -36,7 +36,7 @@ static func random_look(role := "", kacau := "") -> Dictionary:
 		else: art = "penumpang_wanita" if fem else "penumpang_pria"
 	return {
 		"art": art,
-		"cloth": (-1 if randf() < 0.18 else randi() % D.CLOTH.size()),
+		"cloth": (D.MATCH.pick_random() if randf() < 0.7 else (-1 if randf() < 0.3 else randi() % D.CLOTH.size())),
 		"skin": D.SKINS.pick_random(), "hair": ("c9c4bc" if age == "old" else D.HAIRS.pick_random()),
 		"style": styles.pick_random(), "shirt": D.SHIRTS.pick_random(), "pants": D.PANTS.pick_random(),
 		"fem": fem, "age": age, "glasses": (age == "old" and randf() < 0.6) or randf() < 0.12,

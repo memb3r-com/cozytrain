@@ -609,6 +609,7 @@ func _arrive() -> void:
 	S.si = int(S.si) + 1
 	var nm := station_name()
 	banner("Tiba di %s" % nm)
+	_trip_result()
 	# penumpang turun
 	for p in passengers.duplicate():
 		p.d.legs -= 1
@@ -647,6 +648,7 @@ func _depart() -> void:
 	if _drag_p and not _drag_seat:
 		_cancel_drag()
 	_hold_p = null
+	S.leg_earn = 0.0
 	S.phase = "run"
 	S.pt = 0.0
 	for p in passengers:
@@ -674,6 +676,7 @@ func _pay_salaries() -> void:
 # ================================================================ ekonomi & level
 func earn(v: float, at: Vector2, show := true) -> void:
 	S.money += v
+	S.leg_earn = float(S.get("leg_earn", 0.0)) + v
 	S.stats.earned += v
 	if show:
 		float_text(at, "+" + D.rp(v), Color("9fd08a"))
@@ -882,13 +885,14 @@ func board(p: Npc, wi: int) -> void:
 	var near := 1e9
 	for k in ss.size():
 		if not seat_occ.has("%d:%d" % [wi, k]):
-			var dd := absf(ss[k].fx - p.position.x) + (0.0 if ss[k].get("pref", true) else 3000.0)
+			var dd := absf(ss[k].fx - p.position.x) + (0.0 if ss[k].get("pref", true) else 3000.0) - (900.0 if seat_color(wi, k) == cloth_of(p) else 0.0)
 			if dd < near:
 				near = dd
 				si = k
 	if si < 0:
 		return
 	seat_occ["%d:%d" % [wi, si]] = p
+	_color_bonus(p, wi, si)
 	waiting.erase(p)
 	passengers.append(p)
 	p.d.wi = wi
@@ -2313,6 +2317,15 @@ func _finish(n: Npc, j: Dictionary) -> void:
 
 func _serve_done(p: Npc, it: String, who: String) -> void:
 	var price: float = D.ITEMS[it].price
+	# rantai layanan (combo): melayani berturut-turut tanpa jeda lama = tip tambahan
+	if it != "koper":
+		if float(S.min) - _combo_last <= 30.0: _combo += 1
+		else: _combo = 1
+		_combo_last = float(S.min)
+		if _combo >= 2:
+			var tip := float(D.ITEMS[it].price) * 0.15 * mini(_combo - 1, 6)
+			earn(roundf(tip / 500.0) * 500.0, p.position + Vector2(0, -300), false)
+			float_text(p.global_position + Vector2(0, -320), "Combo x%d!" % _combo, D.C_ORANGE)
 	# racikan barista & masakan koki yang berjaga di Gerbong Makan lebih mahal
 	if it in STATION_CREW.barista and crew_count("barista") > 0: price *= 1.3
 	if it in STATION_CREW.koki and crew_count("koki") > 0: price *= 1.25
@@ -2908,6 +2921,66 @@ func _tick_play(dt: float) -> void:
 				break
 	if player and is_instance_valid(player):
 		player.anim_k = 0.55 if running else 1.0
+
+
+# ================================================================ ala Diner Dash: warna kursi, combo, target perjalanan
+var _combo := 0
+var _combo_last := -1e9
+var _match_streak := 0
+
+
+func cloth_of(p: Npc) -> int:
+	var c: int = p.L.get("cloth", -1)
+	if c >= 0: return c
+	match p.art:
+		"penumpang_wanita": return 0
+		"penumpang_pria": return 6
+	return -99
+
+
+## warna kursi (indeks CLOTH) atau -1 untuk kursi tanpa warna
+func seat_color(wi: int, si: int) -> int:
+	if wi < 1 or wi > S.wagons.size(): return -1
+	if not (Train.kind_of(S.wagons[wi - 1]) in ["seat", "special"]): return -1
+	return D.MATCH[(wi * 3 + si) % D.MATCH.size()]
+
+
+func _color_bonus(p: Npc, wi: int, si: int) -> void:
+	if seat_color(wi, si) != cloth_of(p):
+		return
+	_match_streak += 1
+	var bonus := 2000.0 * mini(_match_streak, 5)
+	earn(bonus, p.position + Vector2(0, -280), false)
+	p.d.mood = clampf(float(p.d.mood) + 6, 0, 100)
+	var pp := p
+	get_tree().create_timer(1.0).timeout.connect(func():
+		if is_instance_valid(pp):
+			float_text(pp.global_position + Vector2(0, -300), "Warna cocok x%d! +%s" % [_match_streak, D.rp(bonus)], D.C_GREEN))
+
+
+func trip_target() -> float:
+	return 60000.0 + 25000.0 * float(S.lv)
+
+
+func _trip_result() -> void:
+	var got := float(S.get("leg_earn", 0.0))
+	var t := trip_target()
+	var stars := 3 if got >= t * 1.5 else (2 if got >= t else (1 if got >= t * 0.5 else 0))
+	if stars > 0:
+		var bonus := 10000.0 * stars
+		S.money += bonus
+		ui_trip(stars, got, t, bonus)
+	else:
+		ui_trip(0, got, t, 0)
+	S.leg_earn = 0.0
+	_match_streak = 0
+
+
+func ui_trip(stars: int, got: float, t: float, bonus: float) -> void:
+	var st := "Bintang %d/3" % stars
+	if ui:
+		ui.popup("Perjalanan Selesai", "Pendapatan %s dari target %s\n%s%s" % [D.rp(got), D.rp(t), st, ("  ·  Bonus " + D.rp(bonus)) if bonus > 0 else "  ·  Coba lagi di perjalanan berikutnya!"])
+
 
 
 # ================================================================ teks & pesan

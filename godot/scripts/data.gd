@@ -177,6 +177,10 @@ const CHAT_PASS := [
 const CHAT_CREW := [
 	["Gerbong 2 aman?", "Aman, Mbak."], ["Kopi sudah siap!", "Siap, saya antar."], ["Capek juga ya hari ini.", "Semangat, sebentar lagi stasiun!"],
 	["Troli sudah diisi?", "Sudah, penuh."], ["Penumpangnya ramai.", "Iya, rezeki kita."]]
+## Ala Diner Dash: warna kursi (indeks CLOTH) & warna tampilannya
+const MATCH := [0, 2, 4, 6]
+const MATCH_COL := [Color("e0614a"), Color("f1c74e"), Color("7cbf6a"), Color("5b9be0")]
+const MATCH_NAME := ["merah", "kuning", "hijau", "biru"]
 const SERVERS := ["pramugari", "pramugara", "restorasi"]
 const REQ_PATIENCE := 90.0     # menit game sebelum penumpang kesal (±1,5 menit nyata di 1x)
 const TRASH_CHANCE := 0.010    # peluang per menit per penumpang

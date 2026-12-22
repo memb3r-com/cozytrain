@@ -583,7 +583,7 @@ func _process(dt: float) -> void:
 	if S.phase == "stop":
 		lb_status.text = "Berhenti di %s · berangkat %d mnt · %d menunggu" % [g.station_name(), maxi(0, int(ceil(D.STOP_MIN - float(S.pt)))), g.waiting.size()]
 	else:
-		lb_status.text = "Menuju %s · %d mnt" % [g.station_name(1), maxi(0, int(ceil(g.leg_len() - float(S.pt))))]
+		lb_status.text = "Menuju %s · %d mnt · Target %s / %s" % [g.station_name(1), maxi(0, int(ceil(g.leg_len() - float(S.pt)))), D.short(float(S.get("leg_earn", 0.0))), D.short(g.trip_target())]
 	lb_money.text = D.short(float(S.money)) if absf(float(S.money)) >= 1e6 else D.rp(float(S.money)).replace("Rp ", "")
 	lb_money.add_theme_color_override("font_color", D.C_RED if float(S.money) < 0 else D.C_TEXT)
 	lb_dia.text = str(int(S.dia))

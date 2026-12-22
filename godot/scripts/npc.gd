@@ -441,6 +441,15 @@ func _top() -> float:
 func _draw() -> void:
 	var top := _top()
 	_draw_bag()
+	# hati kesabaran (ala Diner Dash) untuk penumpang yang duduk
+	if kind == "pass" and d.get("state", "") == "seated" and g:
+		var hn := int(ceil(float(d.get("mood", 60)) / 20.0))
+		for k in 5:
+			var hc := Vector2((k - 2) * 17.0, top - 12.0)
+			var col := Color("e0614a") if k < hn else Color(1, 1, 1, 0.55)
+			draw_circle(hc + Vector2(-3.5, 0), 4.6, col)
+			draw_circle(hc + Vector2(3.5, 0), 4.6, col)
+			draw_colored_polygon(PackedVector2Array([hc + Vector2(-8, 1.5), hc + Vector2(8, 1.5), hc + Vector2(0, 10)]), col)
 	if held:
 		draw_set_transform(Vector2(0, 2), 0, Vector2(1, 0.28))
 		draw_circle(Vector2.ZERO, 46, Color(0, 0, 0, 0.22))
