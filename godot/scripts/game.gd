@@ -229,6 +229,32 @@ func _ready() -> void:
 		someone_say_test()
 	if _args.has("propdbg"):
 		for pr in props: print("PROP ", pr.kind, " ", pr.position)
+	if _args.has("kacautest"):
+		# munculkan 4 pengacau di gerbong 1, foto; lalu tangkap satu (pose tertangkap + lari)
+		await get_tree().create_timer(float(_args.kacautest)).timeout
+		auto_zoom = false
+		var xs := 0
+		for id in D.KACAU_ORDER:
+			_spawn_kacau(id)
+			var k: Npc = kacau[kacau.size() - 1]
+			k.d.wi = 1
+			k.position = Vector2(Train.car_x(1) + 260 + xs * 230, D.FLOOR_Y)
+			k.d.fx_t = 99.0
+			xs += 1
+		cam.position.x = Train.car_x(1) + 600
+		_clamp_cam()
+		await get_tree().create_timer(1.2).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/kac_walk.png")
+		for k in kacau.duplicate():
+			_kacau_leave(k, true)
+		await get_tree().create_timer(0.4).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/kac_caught.png")
+		await get_tree().create_timer(1.0).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/kac_run.png")
+		get_tree().quit()
 	if _args.has("posetest"):
 		# foto tiap pose aksi karakter utama: loncat, pukul, tendang, siram, lari
 		await get_tree().create_timer(float(_args.posetest)).timeout
@@ -1344,7 +1370,9 @@ func _spawn_kacau(id: String) -> void:
 	var wi: int = ws.pick_random()
 	var k := Npc.new()
 	root.add_child(k)
-	k.setup(self, "kacau", Spr.random_look("", id), D.KACAU[id].name)
+	var kl := Spr.random_look("", id)
+	kl.art = "kacau_" + id
+	k.setup(self, "kacau", kl, D.KACAU[id].name)
 	k.d = {"id": id, "wi": wi, "fx_t": randf_range(2, 6), "claim": null, "caught": false, "wander": 0.0}
 	k.position = Vector2(Train.car_x(wi) + randf_range(120, Train.car_w(wi) - 120), D.FLOOR_Y)
 	k.z_index = 3
@@ -1442,13 +1470,20 @@ func _kacau_leave(k: Npc, caught: bool) -> void:
 	k.alert = false
 	k.d.caught = true
 	if caught:
-		k.set_face("neutral")
+		k.set_face("angry")
 	var door := _door_x(k.d.wi, k.position.x)
-	k.speed_mul = 1.0
-	k.go([Vector2(door, D.FLOOR_Y)], func():
-		if is_instance_valid(k):
-			k.dead = true
-			k.fade = 0.99)
+	# tertangkap: diam sebentar (pose ketahuan / angkat tangan), lalu lari kabur lewat pintu
+	k.path.clear()
+	k.set_pose("stand")
+	k._refresh()
+	get_tree().create_timer(0.9 if caught else 0.1).timeout.connect(func():
+		if not is_instance_valid(k): return
+		k.speed_mul = 1.7
+		k.anim_k = 0.6
+		k.go([Vector2(door, D.FLOOR_Y)], func():
+			if is_instance_valid(k):
+				k.dead = true
+				k.fade = 0.99))
 
 
 # ================================================================ kru & pemain

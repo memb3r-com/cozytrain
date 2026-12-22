@@ -205,7 +205,7 @@ const CREW_ORDER := ["masinis", "kondektur", "pramugara", "pramugari", "restoras
 ## by: kategori kru yang bisa menangani (pemain selalu bisa, durasinya hard).
 ## hard: detik nyata untuk pemain. fx: efek tiap beberapa menit kalau dibiarkan.
 const KACAU := {
-	"pencopet": {"name": "Pencopet", "lv": 3, "by": ["kacau"], "hard": 4.0, "fx": "steal", "fine": 25000, "desc": "Mengambil dompet penumpang. Uang & rating turun."},
+	"pencopet": {"name": "Pencopet", "lv": 1, "by": ["kacau"], "hard": 4.0, "fx": "steal", "fine": 25000, "desc": "Mengambil dompet penumpang. Uang & rating turun."},
 	"gelap": {"name": "Penumpang Gelap", "lv": 2, "by": ["kacau_tiket", "kacau"], "hard": 2.5, "fx": "freeride", "fine": 20000, "desc": "Naik tanpa tiket dan menempati kursi."},
 	"pengamen": {"name": "Pengamen", "lv": 1, "by": ["kacau"], "hard": 1.8, "fx": "noise", "fine": 5000, "desc": "Bernyanyi keras, mood penumpang sekitar turun."},
 	"asongan": {"name": "Pedagang Asongan Ilegal", "lv": 1, "by": ["kacau"], "hard": 2.0, "fx": "noise_trash", "fine": 8000, "desc": "Berjualan tanpa izin, sampah bungkus berserakan."},
@@ -213,15 +213,16 @@ const KACAU := {
 	"perusuh": {"name": "Perusuh", "lv": 6, "by": ["kacau"], "hard": 5.0, "fx": "damage", "fine": 40000, "desc": "Membuat onar & merusak kursi."},
 	"pemabuk": {"name": "Pemabuk", "lv": 4, "by": ["kacau", "medic"], "hard": 3.5, "fx": "vomit", "fine": 15000, "desc": "Sempoyongan, muntah di lorong."},
 	"ribut": {"name": "Pembuat Keributan", "lv": 2, "by": ["kacau"], "hard": 2.5, "fx": "noise", "fine": 10000, "desc": "Bertelepon keras & berdebat dengan penumpang."},
-	"vandalis": {"name": "Vandalis", "lv": 5, "by": ["kacau"], "hard": 3.0, "fx": "damage", "fine": 30000, "desc": "Mencoret dinding gerbong. Perlu teknisi untuk memperbaiki."},
+	"vandalis": {"name": "Vandalis", "lv": 2, "by": ["kacau"], "hard": 3.0, "fx": "damage", "fine": 30000, "desc": "Mencoret dinding gerbong. Perlu teknisi untuk memperbaiki."},
 	"maling_koper": {"name": "Pencuri Bagasi", "lv": 5, "by": ["kacau_bagasi", "kacau"], "hard": 3.5, "fx": "steal_lug", "fine": 35000, "desc": "Mengincar koper di rak & gerbong bagasi."},
 	"selundup": {"name": "Penyelundup Barang", "lv": 7, "by": ["kacau_bagasi", "kacau"], "hard": 3.5, "fx": "none", "fine": 60000, "desc": "Menyembunyikan barang selundupan. Tangkap untuk hadiah besar."},
 	"tiket_palsu": {"name": "Pemalsu Tiket", "lv": 4, "by": ["kacau_tiket"], "hard": 3.0, "fx": "fake", "fine": 30000, "desc": "Menjual tiket palsu ke penumpang lain."},
-	"petugas_palsu": {"name": "Penipu Berkedok Petugas", "lv": 8, "by": ["kacau", "kacau_tiket"], "hard": 4.0, "fx": "steal", "fine": 45000, "desc": "Menyamar jadi kru dan menagih 'biaya tambahan'."},
+	"petugas_palsu": {"name": "Kru Gadungan", "lv": 3, "by": ["kacau", "kacau_tiket"], "hard": 4.0, "fx": "steal", "fine": 45000, "desc": "Menyamar jadi kru dan menagih 'biaya tambahan'."},
 	"terlarang": {"name": "Pembawa Barang Terlarang", "lv": 9, "by": ["kacau", "kacau_bagasi"], "hard": 4.0, "fx": "none", "fine": 70000, "desc": "Membawa barang berbahaya. Semua penumpang cemas."},
-	"sabotase": {"name": "Pelaku Sabotase", "lv": 10, "by": ["kacau"], "hard": 6.0, "fx": "sabotage", "fine": 100000, "desc": "Merusak sambungan gerbong. Kereta melambat & butuh teknisi."},
+	"sabotase": {"name": "Pelaku Sabotase", "lv": 4, "by": ["kacau"], "hard": 6.0, "fx": "sabotage", "fine": 100000, "desc": "Merusak sambungan gerbong. Kereta melambat & butuh teknisi."},
 }
-const KACAU_ORDER := ["pengamen", "asongan", "pengemis", "gelap", "ribut", "pencopet", "tiket_palsu", "pemabuk", "vandalis", "maling_koper", "perusuh", "selundup", "petugas_palsu", "terlarang", "sabotase"]
+## pengacau aktif sekarang: 4 jenis berilustrasi (assets/chars/kacau_<id>)
+const KACAU_ORDER := ["pencopet", "vandalis", "petugas_palsu", "sabotase"]
 
 # ---------------------------------------------------------------- penampilan karakter (gaya chibi)
 const SKINS := ["f6d7bd", "efc6a4", "e2ad86", "c98d64", "a8704c", "f3dcc8"]

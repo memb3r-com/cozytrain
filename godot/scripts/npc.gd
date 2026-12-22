@@ -108,6 +108,7 @@ func _art_pose() -> String:
 				return "dorongb" if _frame % 2 == 1 and ART[art].has("dorongb") else "dorong"
 			# lari: pose lari <-> kaki rapat, dengan sedikit pantulan badan
 			if anim_k < 0.9 and ART[art].has("lari"):
+				if kind == "kacau": return "lari"     # kabur: pose lari + pantulan badan
 				return "lari" if _frame % 2 == 0 else ("jalan1b" if ART[art].has("jalan1b") else "lari")
 			# siklus langkah tanpa melambai: jalan1 (kaki terbuka) <-> jalan1b (kaki rapat, tools/walk_mid.py)
 			if _frame % 2 == 1 and ART[art].has("jalan1b"):
@@ -145,7 +146,7 @@ const CREW_K := 1.2          # kru & karakter utama sedikit lebih besar, sebandi
 
 
 func _art_scale() -> float:
-	return ART_H / float(ART[art]["diam"]["h"]) * (CREW_K if kind in ["crew", "player"] and art != "masinis" else 1.0)
+	return ART_H / float(ART[art]["diam"]["h"]) * (CREW_K if kind in ["crew", "player", "kacau"] and art != "masinis" else 1.0)
 
 
 func _refresh() -> void:

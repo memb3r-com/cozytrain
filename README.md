@@ -19,7 +19,7 @@ Game simulasi pramugari kereta bergaya cozy, dibuat dengan **Godot 4.7**. Gamepl
 - **Kamera otomatis:** saat kereta melaju kamera mendekat dan mengikuti kamu; menjelang stasiun kamera menjauh supaya peron terlihat. Zoom manual menahan zoom otomatis selama 6 detik.
 - **Di perjalanan:** penumpang memesan kopi, teh, roti, nasi goreng, selimut, obat, dan lain-lain. Ketuk gelembung pesanan, nanti pramugari (kamu) mendatanginya. Ketuk sampah untuk menyapu, dan ketuk pengacau (tanda **!**) untuk menanganinya.
 - **Melayani / Bersihkan:** tombol ini menyalakan mode otomatis untuk karaktermu.
-- **Karyawan:** rekrut 13 jenis kru. Tab **Daftar Pengacau** berisi 15 pengacau dan kru yang bisa menangani masing-masing.
+- **Karyawan:** rekrut 13 jenis kru. Tab **Daftar Pengacau** berisi pengacau dan kru yang bisa menangani masing-masing. Saat ini ada 4 pengacau berilustrasi: Pencopet (Lv 1), Vandalis (Lv 2), Kru Gadungan (Lv 3), Pelaku Sabotase (Lv 4). Saat tertangkap mereka berpose ketahuan lalu lari kabur.
 - **Upgrade:** naikkan kelas gerbong penumpang (Ekonomi → Ekonomi Premium → Bisnis → Eksekutif → Luxury) atau naikkan level gerbong lain. Gerbong juga bisa dijual.
 - **Gerbong:** beli 9 tipe layanan penumpang dan 25 jenis gerbong fungsi. Gerbong kargo memberi pendapatan setiap tiba di stasiun, dan beberapa punya efek khusus (Pembangkit menambah 2 slot, Perawatan Rel membuat perjalanan lebih cepat, Derek mempercepat perbaikan, dst).
 - **Rating** dihitung dari mood penumpang saat turun. Mood dipengaruhi pelayanan, kebersihan, kerusakan, dan pengacau di gerbong itu.

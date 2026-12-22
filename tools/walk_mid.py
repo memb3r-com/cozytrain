@@ -40,19 +40,24 @@ def center_x(a, y0, y1):
     return float((cols * np.arange(len(cols))).sum() / max(cols.sum(), 1))
 
 
+import sys
+ONLY = sys.argv[1:]          # opsional: hanya peran tertentu, mis. kacau_pencopet
 for role, poses in A.items():
     if not isinstance(poses, dict) or "jalan1" not in poses or "diam" not in poses:
+        continue
+    if ONLY and role not in ONLY:
         continue
     d = load(os.path.join(CH, role, "diam.png"))
     for wk in ["jalan1", "jalan2"]:
         p = os.path.join(CH, role, wk + ".png")
-        w = clean_shadow(load(p))
+        kac = role.startswith("kacau_")      # pengacau: latar sudah bersih; frame tengah dari frame jalannya sendiri
+        w = load(p) if kac else clean_shadow(load(p))
         Image.fromarray(w).save(p)
         bp = os.path.join(CH, role, wk + "b.png")
-        if (role, wk) in SKIP:
+        if (role, wk) in SKIP or kac:
             if os.path.exists(bp): os.remove(bp)
             poses.pop(wk + "b", None)
-            if wk == "jalan1":
+            if wk == "jalan1" or kac:
                 # pakaian beda dengan pose diam: rapatkan kaki jalan1 sendiri (geser dua kaki ke tengah)
                 hw, ww = w.shape[:2]
                 cut = int(hw * 0.7)
@@ -75,7 +80,7 @@ for role, poses in A.items():
                             nx = max(xx - sh, 0)
                             out[yy, nx] = row[xx]
                 Image.fromarray(out).save(bp)
-                poses["jalan1b"] = dict(poses["jalan1"])
+                poses[wk + "b"] = dict(poses[wk])
             continue
         hw, ww = w.shape[:2]
         hd, wd = d.shape[:2]
