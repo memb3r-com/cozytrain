@@ -111,6 +111,7 @@ func _ready() -> void:
 	trim_hosts()
 	_spawn_player()
 	_setup_play()
+	_ensure_fill()       # kereta tidak pernah kosong: minimal 70% kursi tiap gerbong terisi
 	if S.phase == "stop":
 		_spawn_left = _plat_count()
 	ui = UiScript.new()
@@ -693,6 +694,11 @@ func _depart() -> void:
 	for p in waiting.duplicate():
 		_plat_leave(p, true)
 	waiting.clear()
+	_ensure_fill()
+	if _args.has("fillcheck"):
+		for i in S.wagons.size():
+			var ssz := Train.seats(i + 1, S.wagons[i]).size()
+			print("FILL wagon ", i + 1, " ", S.wagons[i].type, " ", ssz - _free_seats(i + 1), "/", ssz)
 	if left > 0:
 		banner("%d penumpang tertinggal di peron" % left)
 	else:
@@ -861,6 +867,42 @@ func _spawn_waiting() -> void:
 	p.z_index = 8
 	p.go([Vector2(tx, p.position.y)])
 	waiting.append(p)
+
+
+const MIN_FILL := 0.7   # tiap gerbong penumpang minimal terisi 70% saat kereta berjalan
+
+
+## Isi gerbong yang masih sepi langsung dengan penumpang yang sudah duduk (naik dari stasiun sebelumnya).
+func _ensure_fill() -> void:
+	for i in S.wagons.size():
+		var wi: int = i + 1
+		var w: Dictionary = S.wagons[i]
+		var k := Train.kind_of(w)
+		if k != "seat" and k != "special":
+			continue
+		var tot := Train.seats(wi, w).size()
+		var need := int(ceil(tot * MIN_FILL)) - (tot - _free_seats(wi))
+		for n in need:
+			var before := waiting.size()
+			_spawn_waiting()
+			if waiting.size() <= before: break
+			var p: Npc = waiting[waiting.size() - 1]
+			p.d.budget = maxi(int(p.d.budget), _rank_of_wagon(w))
+			if w.type in ["sleeper", "panoramic", "wisata"]: p.d.want = w.type
+			board(p, wi)
+			if p.d.wi != wi:
+				waiting.erase(p)
+				p.queue_free()
+				break
+			var ss := Train.seats(wi, w)
+			p.path.clear()
+			p.on_done = Callable()
+			p.d.greet = false
+			if p.get_parent() != root: p.reparent(root)
+			p.z_index = 3
+			p.position = Vector2(ss[int(p.d.si)].fx, D.FLOOR_Y)
+			p.d.bag_up = true          # bawaannya sudah tersimpan di rak sejak naik
+			_sit(p)
 
 
 func _free_seats(wi: int) -> int:
