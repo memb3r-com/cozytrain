@@ -146,11 +146,13 @@ func _pushes_trolley() -> bool:
 	return art != "" and ART[art].has("dorong") and g != null and g.is_server(self) and g.carrying(self)
 
 
-const CREW_K := 1.2          # kru & karakter utama sedikit lebih besar, sebanding dengan penumpang yang duduk
+const CREW_K := 1.2          # skala orang berdiri (penumpang duduk tetap 1.0)
 
 
 func _art_scale() -> float:
-	return ART_H / float(ART[art]["diam"]["h"]) * (CREW_K if kind in ["crew", "player", "kacau"] and art != "masinis" else 1.0)
+	# berdiri/berjalan: semua orang (kru, penumpang, pengacau) seukuran kru;
+	# duduk/rebahan: semua seukuran penumpang yang duduk
+	return ART_H / float(ART[art]["diam"]["h"]) * (1.0 if pose in ["sit", "lie"] else CREW_K)
 
 
 func _refresh() -> void:
