@@ -470,16 +470,26 @@ func _draw_bag() -> void:
 	if d.get("bag_up", false) and d.get("state", "") == "seated" and g:
 		var rk := Train.rack(int(d.get("wi", -1)))
 		if not rk.is_empty():
-			var sc := minf(1.0, rk.h * 1.0 / h)
+			var sc := minf(1.0, rk.h * 1.4 / h)
 			var bw := w * sc
 			var bh := h * sc
-			var wx := clampf(float(d.get("bag_x", position.x - facing * 20.0)), rk.x0 + bw / 2, rk.x1 - bw / 2)
+			var wx := Train.rack_x(rk, float(d.get("bag_x", position.x - facing * 20.0)), bw)
 			var lp := Vector2(wx, rk.y) - position
 			draw_texture_rect(t, Rect2(lp.x - bw / 2, lp.y - bh, bw, bh), false)
 			return
 	var r := Rect2(x - w / 2, foot - h, w, h)
 	# koper menunggu dinaikkan: penanda panah naik yang berkedip, bisa ditahan & digeser ke rak
-	if d.get("req", "") == "koper" and d.get("state", "") == "seated":
+	if d.get("req", "") == "koper" and d.get("state", "") == "seated" and g:
+		# tempat tujuan di papan rak di atas kursinya
+		var rk2 := Train.rack(int(d.get("wi", -1)))
+		if not rk2.is_empty():
+			var sc2 := minf(1.0, rk2.h * 1.4 / h)
+			var tx := Train.rack_x(rk2, position.x, w * sc2)
+			var tr := Rect2(Vector2(tx - w * sc2 / 2, rk2.y - h * sc2) - position, Vector2(w * sc2, h * sc2))
+			var al := 0.35 + 0.25 * sin(Time.get_ticks_msec() / 220.0)
+			draw_rect(tr.grow(3), Color(1, 0.85, 0.3, al * 0.5), true)
+			draw_rect(tr.grow(3), Color(0.95, 0.7, 0.15, al + 0.3), false, 3.0)
+			draw_line(Vector2(tr.position.x - 6, tr.end.y + 2), Vector2(tr.end.x + 6, tr.end.y + 2), Color("f1c74e"), 4.0)
 		var bob := 5.0 * sin(Time.get_ticks_msec() / 220.0)
 		draw_rect(r.grow(4), Color(1, 0.85, 0.3, 0.35 + 0.2 * sin(Time.get_ticks_msec() / 220.0)), true)
 		var tip := Vector2(r.get_center().x, r.position.y - 30 + bob)

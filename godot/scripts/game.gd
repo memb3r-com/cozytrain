@@ -1581,7 +1581,7 @@ func _bag_drop() -> void:
 	var rk := Train.rack(int(p.d.wi))
 	if rk.is_empty():
 		return
-	var on_rack: bool = lp.x > rk.x0 - 60 and lp.x < rk.x1 + 60 and absf(lp.y - (rk.y - rk.h / 2)) < 110
+	var on_rack: bool = lp.x > rk.x0 - 60 and lp.x < rk.x1 + 60 and absf(lp.y - (rk.y - rk.h / 2)) < 140
 	if not on_rack:
 		toast("Taruh koper di rak bagasi di atas kursinya")
 		return

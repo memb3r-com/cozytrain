@@ -16,11 +16,11 @@ static var _wtex := {}
 ## tables = x meja (penumpang duduk di kiri & kanannya), off = jarak kursi dari meja,
 ## sit = y kaki penumpang duduk, bunks = [x, y kasur bawah, y kasur atas], post = tempat jaga kru.
 const WLAYOUT := {
-	"eko": {"tables": [200, 406, 612, 819, 1025, 1231], "off": 68, "sit": 498, "rack": [123, 104, 1282]},
-	"bisnis": {"tables": [220, 467, 715, 962, 1210], "off": 84, "sit": 498, "rack": [122, 104, 1278]},
-	"eksekutif": {"tables": [250, 560, 868, 1180], "off": 104, "sit": 498, "rack": [122, 104, 1276]},
-	"luxury": {"tables": [305, 715, 1127], "off": 136, "sit": 500, "rack": [122, 114, 1276]},
-	"makan": {"tables": [600, 892, 1187], "off": 102, "sit": 498, "post": 262, "rack": [106, 1040, 1266]},
+	"eko": {"tables": [200, 406, 612, 819, 1025, 1231], "off": 68, "sit": 498, "rack": [125, [100, 264], [299, 430], [505, 676], [711, 881], [917, 1088], [1123, 1225]]},
+	"bisnis": {"tables": [220, 467, 715, 962, 1210], "off": 84, "sit": 498, "rack": [125, [92, 296], [337, 543], [584, 791], [831, 1039], [1079, 1282]]},
+	"eksekutif": {"tables": [250, 560, 868, 1180], "off": 104, "sit": 498, "rack": [125, [97, 355], [405, 664], [715, 975], [1025, 1282]]},
+	"luxury": {"tables": [305, 715, 1127], "off": 136, "sit": 500, "rack": [116, [50, 1288]]},
+	"makan": {"tables": [600, 892, 1187], "off": 102, "sit": 498, "post": 262, "rack": [100, [1040, 1274]]},
 	"restorasi": {"post_koki": 520, "post": 1040},
 	"sleeper": {"bunks": [[300, 457, 318], [712, 457, 318], [1122, 457, 318]]},
 	"lokomotif": {"masinis": [500, 774], "seat": [492, 513]},
@@ -71,14 +71,37 @@ static func art_tex(k: String) -> Texture2D:
 
 ## Rak bagasi gerbong ke-i: {y: tepi atas papan rak (dunia), x0, x1, h: tinggi ruang rak}; {} kalau tidak ada
 static func rack(i: int) -> Dictionary:
+	## papan rak (papan di atas jendela): {y, segs: [[x0,x1],...] dunia, h}
 	var k := art_key(i)
 	if k == "" or not WLAYOUT.has(k) or not WLAYOUT[k].has("rack"):
 		return {}
-	var r: Array = WLAYOUT[k].rack          # koordinat PNG (setelah dipotong) → tambah offset sumber
+	var r: Array = WLAYOUT[k].rack
 	var a0: Dictionary = WART[k]
-	var a := art_pt(i, k, r[1] + float(a0.ox), r[0] + float(a0.oy))
-	var b := art_pt(i, k, r[2] + float(a0.ox), r[0] - 46 + float(a0.oy))
-	return {"y": a.y, "x0": a.x, "x1": b.x, "h": a.y - b.y}
+	var segs := []
+	var y := 0.0
+	for j in range(1, r.size()):
+		var p0 := art_pt(i, k, float(r[j][0]) + float(a0.ox), float(r[0]) + float(a0.oy))
+		var p1 := art_pt(i, k, float(r[j][1]) + float(a0.ox), float(r[0]) + float(a0.oy))
+		segs.append([p0.x, p1.x])
+		y = p0.y
+	var top := art_pt(i, k, 0, float(r[0]) - 44 + float(a0.oy))
+	y += 3.0
+	return {"y": y, "segs": segs, "h": y - top.y, "x0": segs[0][0], "x1": segs[-1][1]}
+
+
+## Titik terdekat di papan rak untuk x (dunia), dengan lebar barang w
+static func rack_x(rk: Dictionary, x: float, w: float) -> float:
+	var best := x
+	var bd := 1e9
+	for sg in rk.segs:
+		var lo: float = sg[0] + w / 2
+		var hi: float = sg[1] - w / 2
+		if hi < lo: continue
+		var cx := clampf(x, lo, hi)
+		if absf(cx - x) < bd:
+			bd = absf(cx - x)
+			best = cx
+	return best
 
 
 ## Lantai di balik konter Gerbong Makan (dunia), tempat barista & koki berdiri.
