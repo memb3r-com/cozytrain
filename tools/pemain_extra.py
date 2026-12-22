@@ -135,3 +135,11 @@ for f in ["dorong", "dorongb"]:
     erase = (xx >= 97) & ~((xx < 142) & (yy < 189))
     im[erase, 3] = 0
     Image.fromarray(im).save(p)
+
+# sisa putih kecil di ujung pegangan
+for f in ["dorong", "dorongb"]:
+    p = os.path.join(CH, f + ".png")
+    im = np.asarray(Image.open(p).convert("RGBA")).copy()
+    reg = im[183:196, 128:152]
+    reg[reg[:, :, :3].astype(int).sum(2) > 600, 3] = 0
+    Image.fromarray(im).save(p)

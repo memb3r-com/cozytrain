@@ -143,3 +143,26 @@ base = Image.open(p).convert("RGBA")
 base.alpha_composite(chair, (382, 622 - CH))
 base.save(p)
 print("kursi masinis baru")
+
+# ---------------------------------------------------------------- konter bar Gerbong Makan (lapisan depan)
+# barista & koki berdiri DI BALIK konter: badan konter + barang di atasnya digambar di depan mereka
+mk = np.asarray(Image.open(os.path.join(W, "makan.png")).convert("RGBA")).astype(int)
+hh, ww = mk.shape[:2]
+m = np.zeros((hh, ww), bool)
+m[254:382, 80:394] = True                         # badan konter (depan & atas)
+ref = np.array([236, 220, 196])                    # dinding krem di belakang barang
+zone = np.zeros((hh, ww), bool)
+zone[196:258, 100:180] = True
+zone[214:258, 180:380] = True
+diff = np.abs(mk[:, :, :3] - ref).sum(2) > 70
+scenery = (mk[:, :, 1] > mk[:, :, 0] + 4) | (mk[:, :, 2] > mk[:, :, 0] + 4)     # pemandangan jendela
+diff &= ~scenery
+from scipy import ndimage as _nd
+items = _nd.binary_opening(zone & diff, iterations=1)
+items = _nd.binary_closing(items, iterations=2) & zone
+m |= items
+alpha = (_nd.gaussian_filter(m.astype(float), 0.7) * 255).astype(np.uint8)
+ov = mk.astype(np.uint8).copy()
+ov[:, :, 3] = np.minimum(ov[:, :, 3], alpha)
+Image.fromarray(ov, "RGBA").save(os.path.join(W, "makan_konter.png"))
+print("konter")

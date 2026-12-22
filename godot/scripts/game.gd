@@ -1426,8 +1426,9 @@ func station_x(role: String) -> float:
 	if wi < 0:
 		return Train.car_x(1) + 150
 	var k := Train.kind_of(S.wagons[wi - 1])
-	if role == "koki" and k == "makan":
-		return Train.post_x(wi, "makan") + 90
+	if k == "makan":
+		var cx := Train.counter_x(wi)
+		return lerpf(cx.x, cx.y, 0.62 if role == "koki" else 0.3)
 	return Train.post_x(wi, k)
 
 

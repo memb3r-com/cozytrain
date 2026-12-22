@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 S = 6
-X0, Y0, X1, Y1 = 86, 176, 205, 338
+X0, Y0, X1, Y1 = 70, 165, 205, 338
 W, H = (X1 - X0) * S, (Y1 - Y0) * S
 im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
 d = ImageDraw.Draw(im)
@@ -46,12 +46,24 @@ for y in (201, 251, 300):
 for x in (96, 193):
     grad(x - 2.6, 192 if x > 100 else 186, x + 2.6, 320, (196, 202, 210), (136, 144, 154), 1.3)
 # pegangan (sisi pendorong)
-grad(88, 184, 99, 190, (190, 196, 204), (130, 138, 148), 2.5)
 # sabuk bawah & roda
 rect(94, 316, 197, 322, (110, 116, 126, 255), 1.5)
 for x in (102, 189):
     d.ellipse([*P(x - 8, 319), *P(x + 8, 335)], fill=(58, 58, 64, 255), outline=LN, width=int(1.4 * S))
     d.ellipse([*P(x - 3, 324), *P(x + 3, 330)], fill=(150, 156, 166, 255))
 im = im.resize((W // 2, H // 2), Image.LANCZOS)
+# pegangan melengkung, bentuknya mengikuti pegangan di gambar pramugari mendorong
+from PIL import ImageDraw as _ID
+big = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+bd = _ID.Draw(big)
+pts = [(96, 207), (89, 198), (86, 188), (90, 180), (98, 177.5), (128, 177), (136, 179.5), (140, 186)]
+pp = [P(x, y) for x, y in pts]
+bd.line(pp, fill=LN, width=int(5.4 * S), joint="curve")
+for q in (pp[0], pp[-1]):
+    bd.ellipse([q[0] - 2.7 * S, q[1] - 2.7 * S, q[0] + 2.7 * S, q[1] + 2.7 * S], fill=LN)
+bd.line(pp, fill=(160, 167, 176, 255), width=int(3.2 * S), joint="curve")
+bd.line([(x, y - S * 0.7) for x, y in pp[2:7]], fill=(226, 230, 236, 255), width=int(1.0 * S), joint="curve")
+big = big.resize((W // 2, H // 2), Image.LANCZOS)
+big.save(os.path.join(ROOT, "godot/assets/trolley_handle.png"))       # digambar hanya saat troli diparkir
 im.save(os.path.join(ROOT, "godot/assets/trolley.png"))
 print(im.size)

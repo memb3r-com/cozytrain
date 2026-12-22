@@ -108,8 +108,16 @@ func _art_pose() -> String:
 		"sit": return "duduk"
 		"lie": return "tidur"
 	if face == "angry": return "marah"
+	if _holds_trolley(): return "dorong"        # berdiri memegang pegangan troli
 	if face == "neutral": return "datar"
 	return "diam"
+
+
+func _holds_trolley() -> bool:
+	if art == "" or not ART[art].has("dorong") or g == null:
+		return false
+	var t = g.trolley_of(self)
+	return t != null and t.holding()
 
 
 func _pushes_trolley() -> bool:
@@ -254,7 +262,23 @@ func _process(dt: float) -> void:
 				cb2.call()
 	_animate(dt)
 	_gap_fade(dt)
+	_behind_counter()
 	queue_redraw()
+
+
+## Barista & koki berdiri di balik konter Gerbong Makan (kakinya tertutup konter).
+func _behind_counter() -> void:
+	if kind != "crew" or g == null or not g.STATION_CREW.has(d.get("role", "")):
+		return
+	var wi: int = g.station_wagon(d.role)
+	if wi < 0 or Train.kind_of(g.S.wagons[wi - 1]) != "makan":
+		return
+	var cx := Train.counter_x(wi)
+	if position.x > cx.x and position.x < cx.y:
+		pivot.position.y += Train.counter_floor_y(wi) - position.y
+		z_index = 1
+	else:
+		z_index = 3
 
 
 ## Saat berjalan melewati sambungan antargerbong, karakter memudar (seolah lewat pintu/bordes).

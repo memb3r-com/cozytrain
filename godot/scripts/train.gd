@@ -81,6 +81,17 @@ static func rack(i: int) -> Dictionary:
 	return {"y": a.y, "x0": a.x, "x1": b.x, "h": a.y - b.y}
 
 
+## Lantai di balik konter Gerbong Makan (dunia), tempat barista & koki berdiri.
+static func counter_floor_y(i: int) -> float:
+	return art_pt(i, "makan", 0, 455 + float(WART.makan.oy) - 122).y
+
+
+## Rentang x konter bar (dunia)
+static func counter_x(i: int) -> Vector2:
+	var a: Dictionary = WART.makan
+	return Vector2(art_pt(i, "makan", 110 + float(a.ox), 0).x, art_pt(i, "makan", 375 + float(a.ox), 0).x)
+
+
 static func masinis_pos() -> Vector2:
 	if art_key(0) != "":
 		# masinis duduk di kursi masinis baru (assets/wagons/kursi_masinis.png, sudah menyatu di gambar lokomotif):
@@ -233,6 +244,11 @@ func _art_car(i: int, ak: String) -> void:
 			draw_texture_rect(art_tex(ak), Rect2(o, Vector2(a.w, a.h) * s), false)
 			for d in g.damage_of(i):
 				_damage_mark(d.x, i)
+		"mid":
+			# konter bar & dapur Gerbong Makan di depan barista / koki
+			if ak == "makan":
+				var o2 := art_pt(i, ak, a.ox, a.oy)
+				draw_texture_rect(art_tex("makan_konter"), Rect2(o2, Vector2(a.w, a.h) * s), false)
 		"front":
 			# batang sambungan antar gerbong
 			if i > 0:

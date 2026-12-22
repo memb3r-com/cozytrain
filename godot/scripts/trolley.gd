@@ -26,12 +26,17 @@ func _foot() -> float:
 
 func offset_x() -> float:
 	if owner_n and owner_n.art == "pemain" and Npc.ART["pemain"].has("dorong"):
-		return (CX - float(Npc.ART["pemain"]["dorong"]["ax"]) + 10.0) * _s()
+		return (CX - float(Npc.ART["pemain"]["dorong"]["ax"])) * _s()
 	return 70.0
 
 
 func target() -> Vector2:
 	return owner_n.position + Vector2(offset_x() * owner_n.facing, 0)
+
+
+## Pemilik sedang berdiri memegang troli (pose dorong saat diam)
+func holding() -> bool:
+	return owner_n.pose == "stand" and position.distance_to(target()) < 6 and facing == owner_n.facing
 
 
 func _process(dt: float) -> void:
@@ -41,6 +46,9 @@ func _process(dt: float) -> void:
 	if get_parent() != owner_n.get_parent():
 		return
 	var pushing: bool = owner_n.is_moving() and owner_n.pose == "walk"
+	if not pushing and owner_n.pose == "work" and position.distance_to(target()) < 6:
+		# saat menyapa / menunjuk / mengangkat: troli digeser sedikit, diparkir di samping
+		position.x += 46.0 * _s() * facing
 	if pushing:
 		facing = owner_n.facing
 		var t := target()
@@ -67,8 +75,9 @@ func _P(px: float, py: float) -> Vector2:
 
 
 const TEX := preload("res://assets/trolley.png")
-const TX0 := 86.0
-const TY0 := 176.0
+const HANDLE := preload("res://assets/trolley_handle.png")
+const TX0 := 70.0
+const TY0 := 165.0
 const TX1 := 205.0
 const TY1 := 338.0
 
@@ -79,12 +88,14 @@ func _draw() -> void:
 	var a := _P(TX0, TY0)
 	var b := _P(TX1, TY1)
 	var r := Rect2(Vector2(minf(a.x, b.x), a.y), Vector2(absf(b.x - a.x), b.y - a.y))
+	# pegangan hanya saat diparkir; saat dipegang/didorong pegangan ada di tangan sprite pramugari
+	var in_hand: bool = owner_n.art == "pemain" and (is_pushed() or holding())
 	if facing < 0:
 		draw_set_transform(Vector2(r.position.x * 2 + r.size.x, 0), 0, Vector2(-1, 1))
-		draw_texture_rect(TEX, r, false)
-		draw_set_transform(Vector2.ZERO)
-	else:
-		draw_texture_rect(TEX, r, false)
+	draw_texture_rect(TEX, r, false)
+	if not in_hand:
+		draw_texture_rect(HANDLE, r, false)
+	draw_set_transform(Vector2.ZERO)
 	# isi rak: 3 barang per rak, berdiri rapi di atas nampan, ukuran seragam
 	var items: Array = g.cart_list(owner_n) if g and owner_n else []
 	var k := 0
