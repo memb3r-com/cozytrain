@@ -120,6 +120,10 @@ func _art_pose() -> String:
 			var jt: String = job.get("t", "")
 			if jt == "greet" and ART[art].has("jalan2"): return "jalan2"      # melambai menyapa
 			if jt in ["guide", "call"] and ART[art].has("arah"): return "arah"
+			# ngobrol: gerakan tangan menjelaskan (bukan pose memegang nampan)
+			if jt == "chat":
+				if ART[art].has("arah"): return "arah"
+				return "datar" if ART[art].has("datar") else "diam"
 			if ART[art].has("angkat") and (jt == "req" and is_instance_valid(job.get("o")) and job.o.d.get("req", "") == "koper"):
 				return "angkat"            # mengangkat koper ke rak
 			return "bekerja"
