@@ -990,6 +990,31 @@ func _tick_chat(gm: float) -> void:
 				if is_instance_valid(a): a.say_t = 0.0
 				if is_instance_valid(bb): bb.say(line[1], 2.2))
 			return
+	# pramugari / pramugara (termasuk karaktermu saat diam) menyapa & mengobrol dengan penumpang terdekat
+	var hosts: Array = crew.filter(func(c): return c.d.role in D.HOSTS and not c.busy and not c.dead and c.say_t <= 0 and not c.is_moving())
+	if player and is_instance_valid(player) and prole() in D.HOSTS and not player.busy and not player.is_moving() and player.say_t <= 0:
+		hosts.append(player)
+	if randf() < 0.6 and not hosts.is_empty():
+		var h: Npc = hosts.pick_random()
+		var near: Npc = null
+		var nd := 220.0
+		for p in seated:
+			var dd := absf(p.position.x - h.position.x)
+			if dd < nd and p.d.req == "":
+				nd = dd
+				near = p
+		if near:
+			var hl: Array = D.CHAT_PLAYER.pick_random()
+			h.say(hl[0], 2.0)
+			h.facing = 1 if near.position.x > h.position.x else -1
+			var np := near
+			var hh := h
+			get_tree().create_timer(1.6 / maxf(speed, 1.0)).timeout.connect(func():
+				if is_instance_valid(hh): hh.say_t = 0.0
+				if is_instance_valid(np):
+					np.say(hl[1], 2.2)
+					np.d.mood = clampf(float(np.d.mood) + 2, 0, 100))
+			return
 	var free := crew.filter(func(c): return not c.busy and not c.dead and c.say_t <= 0 and c.d.role != "masinis")
 	if free.size() >= 2:
 		var c1: Npc = free.pick_random()
