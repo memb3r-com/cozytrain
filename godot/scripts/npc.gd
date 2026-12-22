@@ -102,8 +102,8 @@ func _art_pose() -> String:
 			var jt: String = job.get("t", "")
 			if jt == "greet" and ART[art].has("jalan2"): return "jalan2"      # melambai menyapa
 			if jt in ["guide", "call"] and ART[art].has("arah"): return "arah"
-			if ART[art].has("angkat") and (jt == "restock" or (jt == "req" and is_instance_valid(job.get("o")) and job.o.d.get("req", "") == "koper")):
-				return "angkat"            # mengangkat koper / mengisi troli
+			if ART[art].has("angkat") and (jt == "req" and is_instance_valid(job.get("o")) and job.o.d.get("req", "") == "koper"):
+				return "angkat"            # mengangkat koper ke rak
 			return "bekerja"
 		"sit": return "duduk"
 		"lie": return "tidur"
