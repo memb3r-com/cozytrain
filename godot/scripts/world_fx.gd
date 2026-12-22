@@ -21,6 +21,22 @@ func _draw() -> void:
 			draw_rect(Rect2(r.position + Vector2(10, 30), Vector2(r.size.x - 20, 120)), Color("cfe6f2"))
 			draw_rect(r, D.C_LINE, false, 4)
 			draw_circle(Vector2(r.end.x - 14, r.position.y + r.size.y * 0.55), 5, Color("e8c86a"))
+	# pesanan yang sudah diantar: di atas meja di depan penumpangnya
+	for p in g.passengers:
+		if not is_instance_valid(p) or p.d.get("tbl", "") == "" or p.d.get("state", "") != "seated":
+			continue
+		if float(g.S.min) > float(p.d.get("tbl_until", 0.0)):
+			p.d.tbl = ""
+			continue
+		var s: Dictionary = g._seat_of(p)
+		if s.is_empty(): continue
+		var sp: Vector2 = Train.table_spot(int(p.d.wi), float(s.pos.x))
+		if sp == Vector2.INF: continue
+		var t: Texture2D = Npc.item_tex(p.d.tbl)
+		if t == null: continue
+		var hh := 26.0
+		var ww := hh * t.get_width() / float(t.get_height())
+		draw_texture_rect(t, Rect2(sp.x - ww / 2, sp.y - hh + 3, ww, hh), false)
 	for i in range(1, n + 1):
 		if g.light_off(i):
 			draw_rect(Rect2(Train.car_x(i) + 20, D.CAR_TOP + 10, Train.car_w(i) - 40, D.CAR_BOT - D.CAR_TOP - 10), Color(0.06, 0.07, 0.16, 0.5))

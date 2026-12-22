@@ -27,6 +27,33 @@ const WLAYOUT := {
 }
 
 
+static var _tables := {}
+
+
+## Posisi alas barang di meja terdekat dengan kursi penumpang (dunia); Vector2.INF kalau tidak ada.
+static func table_spot(i: int, seat_x: float) -> Vector2:
+	var k := art_key(i)
+	if k == "":
+		return Vector2.INF
+	if _tables.is_empty():
+		var f := FileAccess.open("res://assets/wagons/tables.json", FileAccess.READ)
+		_tables = JSON.parse_string(f.get_as_text()) if f else {}
+		if _tables == null or _tables.is_empty(): _tables = {"_": []}
+	if not _tables.has(k):
+		return Vector2.INF
+	var a: Dictionary = WART[k]
+	var best := Vector2.INF
+	var bd := 1e9
+	for t in _tables[k]:
+		var p := art_pt(i, k, float(t[0]) + float(a.ox), float(t[1]) + float(a.oy))
+		var dd := absf(p.x - seat_x)
+		if dd < bd:
+			bd = dd
+			var half := float(t[2]) * art_scale(i, k) * 0.5
+			best = Vector2(p.x + signf(seat_x - p.x) * half * 0.5, p.y)
+	return best if bd < 400.0 else Vector2.INF
+
+
 static func _load_wart() -> void:
 	if not WART.is_empty():
 		return

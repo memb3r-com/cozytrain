@@ -229,6 +229,33 @@ func _ready() -> void:
 		someone_say_test()
 	if _args.has("propdbg"):
 		for pr in props: print("PROP ", pr.kind, " ", pr.position)
+	if _args.has("servetest"):
+		# foto: nampan berisi pesanan, tas penumpang diangkat, barang di meja
+		await get_tree().create_timer(float(_args.servetest)).timeout
+		auto_zoom = false
+		var ps := passengers.filter(func(q): return q.d.state == "seated" and q.get_parent() == root)
+		var a1: Npc = ps[0]
+		var a2: Npc = ps[1]
+		a1.d.req = "nasi_goreng" if D.ITEMS.has("nasi_goreng") else D.MEALS[0]
+		a2.d.req = "koper"
+		a2.d.bag = "koper_besar"
+		a2.d.bag_up = false
+		for q in ps.slice(2, 8):
+			q.d.tbl = D.CART_ITEMS.pick_random()
+			q.d.tbl_until = float(S.min) + 999
+		for pair in [[a1, "tray"], [a2, "bag"]]:
+			var q: Npc = pair[0]
+			player.position.x = q.position.x - 80
+			player.facing = 1
+			player.job = {"t": "req", "o": q}
+			player.work(5.0, func(): pass)
+			player._refresh()
+			cam.position.x = q.position.x
+			_clamp_cam()
+			await get_tree().create_timer(0.4).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("/tmp/serve_%s.png" % pair[1])
+		get_tree().quit()
 	if _args.has("kacautest"):
 		# munculkan 4 pengacau di gerbong 1, foto; lalu tangkap satu (pose tertangkap + lari)
 		await get_tree().create_timer(float(_args.kacautest)).timeout
@@ -2446,6 +2473,10 @@ func _serve_done(p: Npc, it: String, who: String) -> void:
 	price = roundf(price / 500.0) * 500.0
 	earn(price, p.position + Vector2(0, -230))
 	p.d.mood = clampf(p.d.mood + 14 - p.d.rt * 0.2, 0, 100)
+	# makanan & minuman yang diantar ditaruh di meja penumpang itu (habis setelah beberapa saat)
+	if D.ITEMS[it].get("kind", "") in ["minum", "camilan", "makan"]:
+		p.d.tbl = it
+		p.d.tbl_until = float(S.min) + randf_range(35, 60)
 	if it == "koper":
 		p.d.bag_up = true
 	if it == "obat":

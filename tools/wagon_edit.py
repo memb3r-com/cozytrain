@@ -166,3 +166,7 @@ ov = mk.astype(np.uint8).copy()
 ov[:, :, 3] = np.minimum(ov[:, :, 3], alpha)
 Image.fromarray(ov, "RGBA").save(os.path.join(W, "makan_konter.png"))
 print("konter")
+
+# barang bawaan di atas meja dihapus (game menggambar pesanan penumpang di meja)
+import subprocess, sys as _sys
+subprocess.run([_sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "clear_tables.py")], check=True)

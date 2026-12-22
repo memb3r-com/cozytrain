@@ -77,6 +77,14 @@ var anim_k := 1.0          # <1 = langkah lebih cepat (lari)
 var say_text := ""         # obrolan (gelembung teks)
 var say_t := 0.0
 var _talk: Node2D          # sedang diangkat pemain (hold & drop)
+var _over: Node2D          # barang di nampan (di depan sprite)
+var _rd_t := 0.0
+var _ap := ""              # pose ilustrasi yang sedang tampil
+static var _item_tex := {}
+static var _bub_sb := StyleBoxFlat.new()
+## titik di gambar pose (piksel sumber): alas barang di nampan / bawah tas yang diangkat
+const TRAY := {"pemain": Vector2(121, 131), "pramugara": Vector2(111, 121)}
+const BAG_HOLD := {"pemain": Vector2(136, 132)}
 
 
 func setup(p_game, p_kind: String, look: Dictionary, p_name := "") -> void:
@@ -90,6 +98,11 @@ func setup(p_game, p_kind: String, look: Dictionary, p_name := "") -> void:
 	spr.centered = false
 	spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	pivot.add_child(spr)
+	# lapisan di depan sprite: barang pesanan di atas nampan
+	_over = Node2D.new()
+	_over.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	pivot.add_child(_over)
+	_over.draw.connect(_draw_over)
 	art = art_role(L)
 	_refresh()
 
@@ -124,8 +137,15 @@ func _art_pose() -> String:
 			if jt == "chat":
 				if ART[art].has("arah"): return "arah"
 				return "datar" if ART[art].has("datar") else "diam"
-			if ART[art].has("angkat") and (jt == "req" and is_instance_valid(job.get("o")) and job.o.d.get("req", "") == "koper"):
-				return "angkat"            # mengangkat koper ke rak
+			if jt == "req" and is_instance_valid(job.get("o")):
+				var rq: String = job.o.d.get("req", "")
+				# mengangkat koper ke rak: tas milik penumpang itu yang digambar (angkat_kosong + tas)
+				if rq == "koper":
+					if ART[art].has("angkat_kosong") and job.o.d.get("bag", "") != "": return "angkat_kosong"
+					if ART[art].has("angkat"): return "angkat"
+				# menyajikan: nampan kosong + barang pesanan di atasnya
+				elif D.ITEMS.has(rq) and D.ITEMS[rq].get("kind", "") in ["minum", "camilan", "makan"] and ART[art].has("bekerja_kosong"):
+					return "bekerja_kosong"
 			return "bekerja"
 		"sit": return "duduk"
 		"lie": return "tidur"
@@ -158,6 +178,8 @@ func _art_scale() -> float:
 func _refresh() -> void:
 	if art != "":
 		var ap := _art_pose()
+		if ap != _ap: queue_redraw()
+		_ap = ap
 		var a: Dictionary = ART[art][ap]
 		var sc := _art_scale() * (1.3 if ap == "tidur" else 1.0)
 		var tex_name := ap
@@ -320,7 +342,13 @@ func _process(dt: float) -> void:
 	_gap_fade(dt)
 	_behind_counter()
 	_fx(dt)
-	queue_redraw()
+	# hemat: gambar ulang tiap frame hanya kalau ada yang bergerak di _draw (gelembung, loncat, diseret…)
+	_rd_t -= dt
+	if _rd_t <= 0 or air > 0 or bubble != "" or held or alert or kind == "player" or d.has("bag_drag") or _ap == "angkat_kosong":
+		_rd_t = 0.3
+		queue_redraw()
+	if _over and _ap in ["bekerja_kosong"]: _over.queue_redraw()
+	elif _over and _over.get_meta("on", false): _over.queue_redraw()
 
 
 ## Loncat, pukul & kena pukul
@@ -483,7 +511,7 @@ func _draw() -> void:
 	if bubble != "":
 		var c := Vector2(10 * facing, top - 38)
 		draw_colored_polygon(PackedVector2Array([c + Vector2(-8, 22), c + Vector2(8, 22), c + Vector2(-6 * facing, 40)]), Color.WHITE)
-		var sb := StyleBoxFlat.new()
+		var sb := _bub_sb
 		sb.bg_color = Color.WHITE
 		sb.set_corner_radius_all(18)
 		sb.border_color = Color("4f9a4a") if bubble_ready else D.C_LINE
@@ -537,9 +565,60 @@ func bag_rect() -> Rect2:
 	return Rect2(-facing * 46.0 - w / 2, foot - h, w, h)
 
 
+## titik piksel pose → koordinat lokal pivot
+func _pose_pt(p: Vector2) -> Vector2:
+	var sc := spr.scale.y
+	return spr.position + Vector2(p.x * sc * facing, p.y * sc)
+
+
+func _draw_over() -> void:
+	_over.set_meta("on", _ap == "bekerja_kosong")
+	if _ap != "bekerja_kosong" or not is_instance_valid(job.get("o")):
+		return
+	var it: String = job.o.d.get("req", "")
+	var t := item_tex(it)
+	if t == null or not TRAY.has(art):
+		return
+	var base := _pose_pt(TRAY[art])
+	var hh := 30.0
+	var ww := hh * t.get_width() / float(t.get_height())
+	_over.draw_texture_rect(t, Rect2(base.x - ww / 2, base.y - hh + 4, ww, hh), false)
+
+
+static func item_tex(it: String) -> Texture2D:
+	if not _item_tex.has(it):
+		var p := "res://assets/items/%s.png" % it
+		_item_tex[it] = load(p) if ResourceLoader.exists(p) else null
+	return _item_tex[it]
+
+
+## tas penumpang yang sedang diangkat pramugari (digambar di belakang tangannya)
+func _draw_lift_bag() -> void:
+	if _ap != "angkat_kosong" or not is_instance_valid(job.get("o")) or not BAG_HOLD.has(art):
+		return
+	var o: Npc = job.o
+	var b: String = o.d.get("bag", "")
+	if b == "": return
+	if not _bag_tex.has(b):
+		_bag_tex[b] = load("res://assets/bags/%s.png" % b)
+	var t: Texture2D = _bag_tex[b]
+	if t == null: return
+	o.d.lift_ms = Time.get_ticks_msec()
+	var base := pivot.position + _pose_pt(BAG_HOLD[art])
+	var hh: float = D.BAG_H.get(b, 60.0)
+	var ww := hh * t.get_width() / float(t.get_height())
+	draw_set_transform(base, 0.28 * facing, Vector2.ONE)
+	draw_texture_rect(t, Rect2(-ww / 2, -hh, ww, hh), false)
+	draw_set_transform(Vector2.ZERO)
+
+
 func _draw_bag() -> void:
+	_draw_lift_bag()
 	var b: String = d.get("bag", "")
 	if b == "" or kind != "pass" or held:
+		return
+	# sedang diangkat pramugari: tasnya ikut di tangan pramugari
+	if Time.get_ticks_msec() - int(d.get("lift_ms", -99999)) < 250:
 		return
 	if pose == "lie" and not d.get("bag_up", false):
 		return

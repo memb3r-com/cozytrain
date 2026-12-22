@@ -5,6 +5,8 @@ config_version=5
 
 [application]
 
+run/max_fps=60
+
 config/name="Cozy Train - Crew Simulator"
 config/description="Game simulasi pramugari kereta yang cozy."
 run/main_scene="res://boot.tscn"
@@ -20,6 +22,7 @@ window/size/window_width_override=1280
 window/size/window_height_override=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+window/dpi/allow_hidpi=false
 window/handheld/orientation=4
 
 [gui]
