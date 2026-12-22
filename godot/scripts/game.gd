@@ -195,6 +195,10 @@ func _ready() -> void:
 		await get_tree().create_timer(1.2).timeout
 		joy = 0.0
 		print("LEAVE carrying ", carrying(player), " dist ", trolley_of(player).position.x - player.position.x)
+	if _args.has("idletest"):
+		var x0 := player.position.x
+		await get_tree().create_timer(float(_args.idletest)).timeout
+		print("IDLE moved ", absf(player.position.x - x0), " busy ", player.busy)
 	if _args.has("popup"):
 		ui.popup("Naik Level!", "Naik ke Level 2! +5 Diamond\nTerbuka: Gerbong Bagasi, Gerbong Barang, Kondektur, Barista Kereta, Petugas Keamanan, Petugas Tiket, Upgrade Ekonomi Premium")
 	if _args.has("shot"):
@@ -1585,11 +1589,18 @@ func drop_item(item: String, wp: Vector2) -> void:
 	if best.d.req == "":
 		toast("%s belum memesan apa-apa" % best.nm)
 		return
-	if best.d.req != item:
-		toast("%s memesan %s, bukan %s" % [best.nm, D.ITEMS[best.d.req].name, D.ITEMS[item].name])
-		return
 	if not has_in_cart(player, item):
 		toast("%s habis di troli" % D.ITEMS[item].name)
+		return
+	if best.d.req != item:
+		# salah kasih: barang terpakai, penumpang kecewa, pesanannya tetap menunggu
+		cart(player)[item] = int(cart(player)[item]) - 1
+		best.d.mood = clampf(float(best.d.mood) - 14, 0, 100)
+		best.face = "angry"
+		best.say("Lho, saya pesan %s, bukan %s..." % [D.ITEMS[best.d.req].name.to_lower(), D.ITEMS[item].name.to_lower()], 2.8)
+		float_text(best.global_position + Vector2(0, -260), "Salah pesanan!", D.C_RED)
+		var bp := best
+		get_tree().create_timer(2.5).timeout.connect(func(): if is_instance_valid(bp): bp.face = "happy")
 		return
 	var tt := trolley_of(player)
 	if tt and not tt.carried and absf(tt.position.x - best.position.x) > 700:
@@ -2227,9 +2238,15 @@ func _tick_workers() -> void:
 			if _job_valid(j2) and not _claimed_by_other(j2, player):
 				_start_job(player, j2)
 				return
+		# tanpa tombol Auto, karakter utama hanya bergerak sesuai perintahmu
+		if not (S.auto_serve or S.auto_clean):
+			return
 		var j3 := _find_job(player)
 		if not j3.is_empty():
-			_start_job(player, j3)
+			var jt: String = j3.t
+			var serve_t: bool = jt in ["req", "restock", "greet", "guide", "call", "prep"]
+			if (serve_t and S.auto_serve) or (jt in ["trash", "repair"] and S.auto_clean):
+				_start_job(player, j3)
 
 
 func _claimed_by_other(j: Dictionary, n: Npc) -> bool:
@@ -2757,9 +2774,6 @@ func _tap(wp: Vector2) -> void:
 	var lp := wp - root.position
 	var mt := trolley_of(player) if player else null
 	if mt and mt.hit(wp) and ui:
-		if not mt.carried:
-			take_trolley()
-			return
 		ui.open_tray()
 		return
 	for p0 in passengers:

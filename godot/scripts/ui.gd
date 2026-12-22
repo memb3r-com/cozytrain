@@ -358,8 +358,7 @@ func _build_controls() -> void:
 		act_btn.add_theme_stylebox_override(st, sbx)
 	root.add_child(act_btn)
 	menu_btn = btn("Menu Troli", D.C_YELLOW, func():
-		if g.trolley_of(g.player) and not g.carrying(g.player): g.take_trolley()
-		else: open_tray(), false, 24)
+		open_tray(), false, 24)
 	menu_btn.anchor_left = 1
 	menu_btn.anchor_right = 1
 	menu_btn.anchor_top = 1
@@ -382,28 +381,33 @@ func open_tray() -> void:
 	tray.anchor_right = 0.5
 	tray.anchor_top = 1
 	tray.anchor_bottom = 1
-	tray.offset_left = -660
-	tray.offset_right = 660
-	tray.offset_top = -400
-	tray.offset_bottom = -160
+	tray.offset_left = -900
+	tray.offset_right = 900
+	tray.offset_top = -470
+	tray.offset_bottom = -14
 	root.add_child(tray)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
 	tray.add_child(vb)
 	var hd := HBoxContainer.new()
 	vb.add_child(hd)
-	var tl := lbl("Troli — tahan & geser ke meja penumpang", 26)
+	var tl := lbl("Troli — tahan & geser ke meja penumpang", 32)
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hd.add_child(tl)
-	hd.add_child(btn("Tinggalkan troli", D.C_CREAM2, func():
-		close_tray()
-		g.leave_trolley(), false, 20))
+	if g.carrying(g.player):
+		hd.add_child(btn("Tinggalkan troli", D.C_CREAM2, func():
+			close_tray()
+			g.leave_trolley(), false, 24))
+	else:
+		hd.add_child(btn("Ambil troli", D.C_GREEN, func():
+			close_tray()
+			g.take_trolley(), false, 24))
 	hd.add_child(btn("Atur isi", D.C_YELLOW, func():
 		close_tray()
-		open_sheet("troli"), false, 20))
-	hd.add_child(btn("Tutup", D.C_PINK, func(): close_tray(), false, 20))
+		open_sheet("troli"), false, 24))
+	hd.add_child(btn("Tutup", D.C_PINK, func(): close_tray(), false, 24))
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 14)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_child(row)
 	var any := false
@@ -416,7 +420,7 @@ func open_tray() -> void:
 		card.ui = self
 		card.item = it
 		card.add_theme_stylebox_override("panel", sb(Color("fff3d6"), 24, 3, false))
-		card.custom_minimum_size = Vector2(128, 170)
+		card.custom_minimum_size = Vector2(186, 330)
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
 		row.add_child(card)
 		var cv := VBoxContainer.new()
@@ -425,18 +429,18 @@ func open_tray() -> void:
 		card.add_child(cv)
 		var tr := TextureRect.new()
 		tr.texture = Spr.icon(it, 160)
-		tr.custom_minimum_size = Vector2(104, 86)
+		tr.custom_minimum_size = Vector2(160, 170)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cv.add_child(tr)
-		var nm := lbl(D.ITEMS[it].name, 17)
+		var nm := lbl(D.ITEMS[it].name, 22)
 		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		nm.custom_minimum_size.x = 118
+		nm.custom_minimum_size.x = 172
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cv.add_child(nm)
-		var cn := lbl("x%d" % n, 22, Color("a0522d"))
+		var cn := lbl("x%d" % n, 28, Color("a0522d"))
 		cn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cv.add_child(cn)
@@ -459,7 +463,7 @@ func tray_drag_start(item: String) -> void:
 		tray_ghost.queue_free()
 	tray_ghost = TextureRect.new()
 	tray_ghost.texture = Spr.icon(item, 160)
-	tray_ghost.size = Vector2(120, 120)
+	tray_ghost.size = Vector2(150, 150)
 	tray_ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tray_ghost.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tray_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -499,7 +503,7 @@ func refresh_action() -> void:
 	act_btn.text = t
 	if menu_btn:
 		menu_btn.visible = g.is_server(g.player)
-		menu_btn.text = "Menu Troli" if g.carrying(g.player) or g.trolley_of(g.player) == null else "Bawa Troli"
+		menu_btn.text = "Menu Troli"
 	act_btn.disabled = h == "" or h == "Bekerja..." or h == "Isi di Gerbong Makan"
 
 
