@@ -37,7 +37,7 @@ const CAR_W := 1440.0         # gerbong penumpang / makan / restorasi
 const CARGO_W := 1040.0       # gerbong kargo lebih pendek
 const GAP := 30.0
 const DOOR := 60.0            # ruang pintu di ujung gerbong (tanpa kursi)
-const WALK := 200.0           # kecepatan jalan (px/detik nyata)
+const WALK := 140.0           # kecepatan jalan (px/detik nyata)
 
 # ---------------------------------------------------------------- waktu
 const LEG_MIN := 180.0        # menit game perjalanan antarstasiun (±3 menit nyata di kecepatan 1x)

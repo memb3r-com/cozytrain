@@ -1820,7 +1820,7 @@ func _tick_joy(dt: float) -> void:
 		var lo := Train.car_x(1) + 30.0
 		var hi := Train.car_x(S.wagons.size()) + Train.car_w(S.wagons.size()) - 30.0
 		var tx := clampf(player.position.x + signf(j) * 80.0, lo, hi)
-		player.speed_mul = 1.5 * absf(j) / maxf(speed, 1.0)
+		player.speed_mul = 1.25 * absf(j) / maxf(speed, 1.0)
 		if absf(tx - player.position.x) > 2:
 			player.go([Vector2(tx, D.FLOOR_Y)])
 		else:

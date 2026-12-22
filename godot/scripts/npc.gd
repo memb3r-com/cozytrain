@@ -246,7 +246,7 @@ func _process(dt: float) -> void:
 					facing = nf
 					_refresh()
 			_anim += dt
-			if _anim > 0.2:
+			if _anim > 0.26:
 				_anim = 0
 				_frame = (_frame + 1) % 2
 				_refresh()
