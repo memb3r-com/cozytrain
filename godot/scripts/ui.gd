@@ -380,25 +380,25 @@ func open_tray() -> void:
 	tray.anchor_right = 0.5
 	tray.anchor_top = 1
 	tray.anchor_bottom = 1
-	tray.offset_left = -820
-	tray.offset_right = 820
-	tray.offset_top = -480
-	tray.offset_bottom = -150
+	tray.offset_left = -660
+	tray.offset_right = 660
+	tray.offset_top = -400
+	tray.offset_bottom = -160
 	root.add_child(tray)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
 	tray.add_child(vb)
 	var hd := HBoxContainer.new()
 	vb.add_child(hd)
-	var tl := lbl("Troli — tahan & geser ke meja penumpang", 34)
+	var tl := lbl("Troli — tahan & geser ke meja penumpang", 26)
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hd.add_child(tl)
 	hd.add_child(btn("Atur isi", D.C_YELLOW, func():
 		close_tray()
-		open_sheet("troli"), false, 24))
-	hd.add_child(btn("Tutup", D.C_PINK, func(): close_tray(), false, 24))
+		open_sheet("troli"), false, 20))
+	hd.add_child(btn("Tutup", D.C_PINK, func(): close_tray(), false, 20))
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
+	row.add_theme_constant_override("separation", 10)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_child(row)
 	var any := false
@@ -411,7 +411,7 @@ func open_tray() -> void:
 		card.ui = self
 		card.item = it
 		card.add_theme_stylebox_override("panel", sb(Color("fff3d6"), 24, 3, false))
-		card.custom_minimum_size = Vector2(180, 220)
+		card.custom_minimum_size = Vector2(128, 170)
 		card.mouse_filter = Control.MOUSE_FILTER_STOP
 		row.add_child(card)
 		var cv := VBoxContainer.new()
@@ -420,18 +420,18 @@ func open_tray() -> void:
 		card.add_child(cv)
 		var tr := TextureRect.new()
 		tr.texture = Spr.icon(it, 160)
-		tr.custom_minimum_size = Vector2(150, 120)
+		tr.custom_minimum_size = Vector2(104, 86)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cv.add_child(tr)
-		var nm := lbl(D.ITEMS[it].name, 22)
+		var nm := lbl(D.ITEMS[it].name, 17)
 		nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		nm.custom_minimum_size.x = 170
+		nm.custom_minimum_size.x = 118
 		nm.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cv.add_child(nm)
-		var cn := lbl("x%d" % n, 28, Color("a0522d"))
+		var cn := lbl("x%d" % n, 22, Color("a0522d"))
 		cn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		cn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cv.add_child(cn)
@@ -454,7 +454,7 @@ func tray_drag_start(item: String) -> void:
 		tray_ghost.queue_free()
 	tray_ghost = TextureRect.new()
 	tray_ghost.texture = Spr.icon(item, 160)
-	tray_ghost.size = Vector2(150, 150)
+	tray_ghost.size = Vector2(120, 120)
 	tray_ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tray_ghost.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tray_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE

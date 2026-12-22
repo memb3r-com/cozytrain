@@ -178,7 +178,7 @@ const CHAT_CREW := [
 	["Gerbong 2 aman?", "Aman, Mbak."], ["Kopi sudah siap!", "Siap, saya antar."], ["Capek juga ya hari ini.", "Semangat, sebentar lagi stasiun!"],
 	["Troli sudah diisi?", "Sudah, penuh."], ["Penumpangnya ramai.", "Iya, rezeki kita."]]
 const SERVERS := ["pramugari", "pramugara", "restorasi"]
-const REQ_PATIENCE := 26.0     # menit game sebelum penumpang kesal
+const REQ_PATIENCE := 90.0     # menit game sebelum penumpang kesal (±1,5 menit nyata di 1x)
 const TRASH_CHANCE := 0.010    # peluang per menit per penumpang
 const CLEAN_DUR := 1.6
 
