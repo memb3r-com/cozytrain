@@ -110,6 +110,7 @@ func _ready() -> void:
 	_spawn_crew_all()
 	trim_hosts()
 	_spawn_player()
+	_setup_play()
 	if S.phase == "stop":
 		_spawn_left = _plat_count()
 	ui = UiScript.new()
@@ -225,6 +226,45 @@ func _ready() -> void:
 		await get_tree().process_frame
 		print("SCROLL ", ui.sheet_sc.scroll_vertical, " open ", ui.sheet != null)
 		someone_say_test()
+	if _args.has("propdbg"):
+		for pr in props: print("PROP ", pr.kind, " ", pr.position)
+	if _args.has("playtest"):
+		await get_tree().create_timer(float(_args.playtest) if str(_args.playtest).is_valid_float() else 1.0).timeout
+		var it := near_interact()
+		print("PLAY near ", it.get("t"), " ", it.get("label"))
+		player_jump()
+		await get_tree().create_timer(0.15).timeout
+		print("PLAY air ", player.air)
+		# duduk
+		for k in 30:
+			it = near_interact()
+			if it.get("t") == "sit": break
+			player.position.x += 20
+		print("PLAY sit? ", it.get("label"))
+		if it.get("t") == "sit": do_interact(it)
+		await get_tree().create_timer(0.5).timeout
+		print("PLAY seat ", p_seat, " pose ", player.pose)
+		player_stand_up()
+		# pukul penumpang terdekat
+		var tgt: Npc = null
+		for p in passengers:
+			if p.get_parent() == root: tgt = p
+		if tgt:
+			player.position.x = tgt.position.x - 60
+			player.facing = 1
+			var m0: float = float(tgt.d.mood)
+			player_punch()
+			await get_tree().create_timer(0.4).timeout
+			print("PLAY punch mood ", m0, " -> ", tgt.d.mood)
+		# angkat & lempar
+		if not props.is_empty():
+			var pr: Node2D = props[0]
+			player.position.x = pr.position.x + 30
+			do_interact({"t": "pick", "o": pr})
+			await get_tree().create_timer(0.3).timeout
+			player_punch()
+			await get_tree().create_timer(1.2).timeout
+			print("PLAY prop flew ", absf(pr.position.x - player.position.x), " flying ", pr.flying)
 	if _args.has("popup"):
 		ui.popup("Naik Level!", "Naik ke Level 2! +5 Diamond\nTerbuka: Gerbong Bagasi, Gerbong Barang, Kondektur, Barista Kereta, Petugas Keamanan, Petugas Tiket, Upgrade Ekonomi Premium")
 	if _args.has("shot"):
@@ -432,6 +472,7 @@ func _process(dt: float) -> void:
 	for lt in lights:
 		lt.energy = night * 0.65
 	_sync_trolleys()
+	_tick_play(dt)
 	_tick_zoom(dt)
 	_tick_hold(dt)
 	_tick_joy(dt)
@@ -1829,6 +1870,10 @@ func _who_can(j: Dictionary) -> String:
 func player_action() -> void:
 	if player == null or player.busy:
 		return
+	var it := near_interact()
+	if not it.is_empty() and (it.t in ["stand", "drop", "sit", "door", "light", "cat", "plant", "pick"]) and (it.t in ["stand", "drop"] or _find_job(player, true, 220.0).is_empty()):
+		do_interact(it)
+		return
 	var j := _find_job(player, true, 220.0)
 	if j.is_empty():
 		toast("Tidak ada tugas %s di dekatmu" % D.CREW[prole()].name)
@@ -1842,7 +1887,12 @@ func action_hint() -> String:
 		return ""
 	if player.busy:
 		return "Bekerja..."
+	var it := near_interact()
+	if not it.is_empty() and it.t in ["stand", "drop"]:
+		return it.label
 	var j := _find_job(player, true, 220.0)
+	if j.is_empty() and not it.is_empty():
+		return it.label
 	if j.is_empty():
 		if is_server(player) and _missing_cart_req(player):
 			return "Isi di Gerbong Makan"
@@ -1875,6 +1925,8 @@ func _tick_joy(dt: float) -> void:
 		return
 	var j := clampf(joy + _key_joy, -1.0, 1.0)
 	if _manual_t > 0: _manual_t -= dt
+	if absf(j) > 0.15 and p_seat != "":
+		player_stand_up()
 	if absf(j) > 0.15:
 		cam_follow = true
 		_manual_t = 4.0
@@ -1884,10 +1936,17 @@ func _tick_joy(dt: float) -> void:
 			player.work_dur = 0.0
 			player.on_done = Callable()
 		player_q.clear()
-		var lo := Train.car_x(1) + 30.0
+		var lo := Train.loco_cabin_x()
 		var hi := Train.car_x(S.wagons.size()) + Train.car_w(S.wagons.size()) - 30.0
+		# pintu sambungan yang tertutup menghalangi
+		for gi in range(0, S.wagons.size()):
+			if door_closed(gi):
+				var ga := Train.car_x(gi) + Train.car_w(gi)
+				var gb := Train.car_x(gi + 1)
+				if player.position.x <= ga + 2: hi = minf(hi, ga - 24)
+				elif player.position.x >= gb - 2: lo = maxf(lo, gb + 24)
 		var tx := clampf(player.position.x + signf(j) * 80.0, lo, hi)
-		player.speed_mul = 1.25 * absf(j) / maxf(speed, 1.0)
+		player.speed_mul = 1.25 * absf(j) * (2.0 if running else 1.0) / maxf(speed, 1.0)
 		if absf(tx - player.position.x) > 2:
 			player.go([Vector2(tx, D.FLOOR_Y)])
 		else:
@@ -2370,6 +2429,7 @@ func player_do(j: Dictionary) -> void:
 
 # ================================================================ gerbong: beli, upgrade, jual
 func buy_wagon(type: String, tier := "eko") -> void:
+	player_stand_up()
 	var wd: Dictionary = D.WAGONS[type]
 	if int(S.lv) < int(wd.lv):
 		toast("Terbuka di Level %d" % wd.lv)
@@ -2419,6 +2479,7 @@ func next_tier(w: Dictionary) -> String:
 
 
 func upgrade_wagon(idx: int) -> void:
+	player_stand_up()
 	var w: Dictionary = S.wagons[idx]
 	var wi := idx + 1
 	if w.type == "penumpang":
@@ -2474,6 +2535,7 @@ func _reseat(wi: int) -> void:
 
 
 func sell_wagon(idx: int) -> void:
+	player_stand_up()
 	var wi := idx + 1
 	if _occupied(wi) > 0:
 		toast("Masih ada penumpang di gerbong ini")
@@ -2557,6 +2619,295 @@ func _rebuild_lights() -> void:
 			if i == 0: l.position = Vector2(300, 480)
 			root.add_child(l)
 			lights.append(l)
+
+
+# ================================================================ main bebas: duduk, lari, loncat, pukul, interaksi
+const PropNode := preload("res://scripts/prop.gd")
+const FxNode := preload("res://scripts/world_fx.gd")
+var props: Array = []
+var held_prop: Node2D = null
+var running := false
+var _key_run := false
+var p_seat := ""                 # "wi:si" kursi yang sedang diduduki pemain
+var _plant_cd := {}
+var _cat_cd := 0.0
+var fx_node: Node2D
+const PUNCH_PASS := ["Aduh! Kenapa dipukul?!", "Hei, sakit tahu!", "Saya laporkan ke petugas!", "Ini pelayanan macam apa?!"]
+const PUNCH_CREW := ["Hei! Kita satu tim!", "Aduh, kenapa sih?", "Jangan bercanda dong!"]
+const PUNCH_KACAU := ["Aduh! Ampun!", "Iya, iya, saya pergi!", "Jangan pukul!"]
+
+
+func door_closed(i: int) -> bool:
+	return S.get("doors", {}).get(str(i), false)
+
+
+func light_off(i: int) -> bool:
+	return S.get("lights_off", {}).get(str(i), false)
+
+
+func _setup_play() -> void:
+	fx_node = Node2D.new()
+	fx_node.set_script(FxNode)
+	fx_node.g = self
+	fx_node.z_index = 4
+	root.add_child(fx_node)
+	var kinds := ["bantal", "koran", "kardus", "belanja", "tote", "bantal", "koran"]
+	for i in range(1, S.wagons.size() + 1):
+		if Train.kind_of(S.wagons[i - 1]) in ["seat", "special"] or S.wagons[i - 1].type == "makan":
+			for k in (2 if randf() < 0.5 else 1):
+				_spawn_prop(kinds.pick_random(), Train.car_x(i) + randf_range(120, Train.car_w(i) - 120))
+
+
+func _spawn_prop(kind: String, x: float) -> Node2D:
+	var pr := PropNode.new()
+	pr.g = self
+	pr.kind = kind
+	pr.position = Vector2(x, D.FLOOR_Y)
+	pr.floor_y = D.FLOOR_Y
+	pr.z_index = 3
+	root.add_child(pr)
+	props.append(pr)
+	return pr
+
+
+## Benda / tempat yang bisa diajak berinteraksi di dekat karakter utama.
+func near_interact() -> Dictionary:
+	if player == null or not is_instance_valid(player) or player.busy:
+		return {}
+	var x := player.position.x
+	if p_seat != "":
+		return {"t": "stand", "label": "Berdiri"}
+	if held_prop:
+		return {"t": "drop", "label": "Taruh " + PropNode.NAMES.get(held_prop.kind, "barang")}
+	var best := {}
+	var bd := 110.0
+	var cp := Train.cat_pos()
+	if cp != Vector2.INF and absf(cp.x - x) < bd:
+		bd = absf(cp.x - x)
+		best = {"t": "cat", "label": "Elus kucing", "x": cp.x, "y": cp.y - 90}
+	for pr in props:
+		if is_instance_valid(pr) and pr.holder == null and not pr.flying and absf(pr.position.x - x) < bd:
+			bd = absf(pr.position.x - x)
+			best = {"t": "pick", "o": pr, "label": "Angkat " + PropNode.NAMES.get(pr.kind, "barang"), "x": pr.position.x, "y": pr.position.y - 80}
+	for i in range(0, S.wagons.size() + 1):
+		for px in Train.plants(i):
+			if absf(px - x) < bd:
+				bd = absf(px - x)
+				best = {"t": "plant", "label": "Siram tanaman", "x": px, "y": D.CAR_TOP + 200, "k": "%d:%d" % [i, int(px)]}
+	for i in range(0, S.wagons.size()):
+		var a := Train.car_x(i) + Train.car_w(i)
+		var b := Train.car_x(i + 1)
+		var gx := (a + b) / 2.0
+		if absf(gx - x) < bd + 30:
+			bd = absf(gx - x)
+			best = {"t": "door", "i": i, "label": ("Buka pintu" if door_closed(i) else "Tutup pintu"), "x": gx, "y": D.CAR_TOP + 160}
+	for i in range(1, S.wagons.size() + 1):
+		var sx := Train.car_x(i) + 110.0
+		if absf(sx - x) < bd:
+			bd = absf(sx - x)
+			best = {"t": "light", "i": i, "label": ("Nyalakan lampu" if light_off(i) else "Matikan lampu"), "x": sx, "y": D.CAR_TOP + 230}
+	var wi := wagon_at_x(x)
+	if wi >= 1:
+		var w: Dictionary = S.wagons[wi - 1]
+		var ss := Train.seats(wi, w)
+		for si in ss.size():
+			if seat_occ.has("%d:%d" % [wi, si]): continue
+			var d2 := absf(float(ss[si].fx) - x)
+			if d2 < bd:
+				bd = d2
+				best = {"t": "sit", "wi": wi, "si": si, "label": ("Rebahan" if ss[si].lie else "Duduk"), "x": ss[si].pos.x, "y": ss[si].pos.y - 200}
+	return best
+
+
+func do_interact(it: Dictionary) -> void:
+	match it.t:
+		"stand": player_stand_up()
+		"drop":
+			held_prop.holder = null
+			held_prop.position = Vector2(player.position.x + player.facing * 40, D.FLOOR_Y)
+			held_prop = null
+		"pick":
+			held_prop = it.o
+			held_prop.holder = player
+			if trolley_of(player) and carrying(player): leave_trolley()
+		"cat":
+			player.set_pose("work")
+			player.work(1.2, func(): pass)
+			cp_hearts(Train.cat_pos() + Vector2(0, -90))
+			if _cat_cd <= 0:
+				add_xp(1)
+				_cat_cd = 60.0
+		"plant":
+			player.work(1.4, func(): pass)
+			float_text(Vector2(it.x, it.y) + root.position, "Segar!", D.C_GREEN)
+			if float(_plant_cd.get(it.k, -1e9)) < float(S.min) - 240:
+				_plant_cd[it.k] = float(S.min)
+				add_xp(1)
+		"door":
+			var dd: Dictionary = S.get("doors", {})
+			dd[str(it.i)] = not door_closed(it.i)
+			S.doors = dd
+		"light":
+			var lo: Dictionary = S.get("lights_off", {})
+			lo[str(it.i)] = not light_off(it.i)
+			S.lights_off = lo
+			toast("Lampu %s %s" % [D.wagon_name(S.wagons[it.i - 1]), "dimatikan" if lo[str(it.i)] else "dinyalakan"])
+		"sit": _player_sit(int(it.wi), int(it.si))
+
+
+func cp_hearts(at: Vector2) -> void:
+	float_text(at + root.position, "Meong~", D.C_PINK)
+
+
+func _player_sit(wi: int, si: int) -> void:
+	var w: Dictionary = S.wagons[wi - 1]
+	var s: Dictionary = Train.seats(wi, w)[si]
+	if trolley_of(player) and carrying(player): leave_trolley()
+	p_seat = "%d:%d" % [wi, si]
+	seat_occ[p_seat] = player
+	player.path.clear()
+	player.position = s.pos
+	if s.lie:
+		player.facing = 1
+		player.set_pose("lie")
+	else:
+		player.facing = s.dir
+		player.set_pose("sit")
+	player.z_index = 1
+
+
+func player_stand_up() -> void:
+	if p_seat == "":
+		return
+	seat_occ.erase(p_seat)
+	p_seat = ""
+	player.position = Vector2(player.position.x, D.FLOOR_Y)
+	player.z_index = 4
+	player.set_pose("stand")
+
+
+func player_jump() -> void:
+	if player == null: return
+	if p_seat != "":
+		player_stand_up()
+	player.jump()
+
+
+## Pukul (atau lempar benda yang sedang diangkat)
+func player_punch() -> void:
+	if player == null or player.busy: return
+	if p_seat != "": player_stand_up()
+	if held_prop:
+		var pr := held_prop
+		held_prop = null
+		pr.holder = null
+		pr.flying = true
+		pr.thrower = player
+		pr.vel = Vector2(player.facing * 760.0, -560.0)
+		return
+	player.path.clear()
+	player.set_pose("stand")
+	player.punch()
+	var t := _punch_target(player, 130.0)
+	if t:
+		get_tree().create_timer(0.12).timeout.connect(func(): if is_instance_valid(t): hit_npc(t, 1.0))
+
+
+func _punch_target(by: Npc, reach: float) -> Npc:
+	var best: Npc = null
+	var bd := reach
+	var all: Array = passengers + crew + kacau
+	for n in all:
+		if not is_instance_valid(n) or n == by or n.dead or n.get_parent() != root: continue
+		var dx: float = (n.position.x - by.position.x) * by.facing
+		if dx < -20 or dx > bd: continue
+		if absf(n.position.y - by.position.y) > 160: continue
+		bd = dx
+		best = n
+	return best
+
+
+func hit_npc(n: Npc, pw: float) -> void:
+	n.hurt()
+	float_text(n.global_position + Vector2(0, -230), "POW!", D.C_ORANGE)
+	if kacau.has(n):
+		n.d.hp = int(n.d.get("hp", 2)) - (2 if pw >= 1.0 else 1)
+		if int(n.d.hp) <= 0:
+			var kd: Dictionary = D.KACAU[n.d.id]
+			n.say(PUNCH_KACAU.pick_random(), 2.0)
+			if float(kd.fine) > 0:
+				earn(float(kd.fine) * 0.5, n.position + Vector2(0, -240))
+			S.stats.caught += 1
+			add_xp(6)
+			banner("%s diusir dengan paksa!" % kd.name)
+			_kacau_leave(n, true)
+		else:
+			n.say("Aduh!", 1.2)
+		return
+	if passengers.has(n):
+		n.d.mood = clampf(float(n.d.mood) - 25.0 * pw, 0, 100)
+		n.set_face("angry")
+		n.say(PUNCH_PASS.pick_random(), 2.4)
+		S.rating = clampf(float(S.rating) - 0.06 * pw, 1.0, 5.0)
+		_report_violence(n)
+	elif crew.has(n):
+		n.say(PUNCH_CREW.pick_random(), 2.2)
+		_report_violence(n)
+
+
+## Kekerasan ke penumpang / kru: ditegur petugas keamanan & didenda.
+func _report_violence(victim: Npc) -> void:
+	S.bad = int(S.get("bad", 0)) + 1
+	if int(S.bad) < 2:
+		return
+	S.bad = 0
+	var guard: Npc = null
+	for c in crew:
+		if c.d.role == "keamanan" and not c.busy: guard = c
+	if guard:
+		_release(guard)
+		guard.busy = true
+		guard.go([Vector2(player.position.x - player.facing * 70, D.FLOOR_Y)], func():
+			guard.say("Jangan memukul! Denda Rp 20.000.", 2.6)
+			spend(20000)
+			guard.busy = false)
+		banner("Petugas Keamanan datang menegurmu!")
+	else:
+		banner("Penumpang mengeluh ke kantor pusat — rating turun! Rekrut Petugas Keamanan.")
+		S.rating = clampf(float(S.rating) - 0.1, 1.0, 5.0)
+
+
+func prop_hit_check(pr: Node2D) -> void:
+	if pr.thrower == null:
+		return
+	for n in passengers + crew + kacau:
+		if not is_instance_valid(n) or n == pr.thrower or n.dead or n.get_parent() != root: continue
+		if (n.position + Vector2(0, -130)).distance_to(pr.position) < 70:
+			pr.thrower = null
+			pr.vel.x *= -0.25
+			hit_npc(n, 0.6)
+			return
+
+
+func prop_landed(_pr: Node2D) -> void:
+	pass
+
+
+func _tick_play(dt: float) -> void:
+	if _cat_cd > 0: _cat_cd -= dt
+	running = _key_run or (ui != null and ui.run_held)
+	# kru & penumpang yang lewat membuka pintu sambungan sendiri
+	var dd: Dictionary = S.get("doors", {})
+	for k in dd.keys():
+		if not dd[k]: continue
+		var gi := int(k)
+		var gx := (Train.car_x(gi) + Train.car_w(gi) + Train.car_x(gi + 1)) / 2.0
+		for n in passengers + crew + kacau:
+			if is_instance_valid(n) and n.is_moving() and n.get_parent() == root and absf(n.position.x - gx) < 60:
+				dd[k] = false
+				break
+	if player and is_instance_valid(player):
+		player.anim_k = 0.55 if running else 1.0
 
 
 # ================================================================ teks & pesan
@@ -2674,6 +3025,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_pan_idle = 0.0
 	if ev is InputEventKey and not ev.pressed and (ev as InputEventKey).keycode in [KEY_LEFT, KEY_A, KEY_RIGHT, KEY_D]:
 		_key_joy = 0.0
+	if ev is InputEventKey and not ev.pressed and (ev as InputEventKey).keycode == KEY_SHIFT:
+		_key_run = false
 	if ev is InputEventKey and ev.pressed:
 		match (ev as InputEventKey).keycode:
 			KEY_LEFT, KEY_A:
@@ -2682,6 +3035,12 @@ func _unhandled_input(ev: InputEvent) -> void:
 				_key_joy = 1.0
 			KEY_E, KEY_ENTER, KEY_F:
 				player_action()
+			KEY_W, KEY_UP:
+				player_jump()
+			KEY_Q, KEY_J:
+				player_punch()
+			KEY_SHIFT:
+				_key_run = true
 			KEY_EQUAL, KEY_KP_ADD: _zoom_at(get_viewport_rect().size / 2, 1.15)
 			KEY_MINUS, KEY_KP_SUBTRACT: _zoom_at(get_viewport_rect().size / 2, 1 / 1.15)
 			KEY_1: set_speed(1.0)

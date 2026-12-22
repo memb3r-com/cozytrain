@@ -67,6 +67,11 @@ var alert := false
 var fade := 1.0
 var dead := false
 var held := false
+var air := 0.0             # tinggi loncatan
+var vy := 0.0
+var punch_t := 0.0         # sedang memukul
+var hurt_t := 0.0          # baru kena pukul
+var anim_k := 1.0          # <1 = langkah lebih cepat (lari)
 var say_text := ""         # obrolan (gelembung teks)
 var say_t := 0.0
 var _talk: Node2D          # sedang diangkat pemain (hold & drop)
@@ -88,6 +93,9 @@ func setup(p_game, p_kind: String, look: Dictionary, p_name := "") -> void:
 
 
 func _art_pose() -> String:
+	if punch_t > 0 and ART[art].has("marah"): return "marah"
+	if hurt_t > 0 and pose in ["stand", "walk"]: return "marah" if ART[art].has("marah") else "datar"
+	if air > 0 and pose in ["stand", "walk"]: return "jalan1"
 	if _wave_t > 0 and pose == "stand": return _idle_pose
 	match pose:
 		"walk":
@@ -278,7 +286,7 @@ func _process(dt: float) -> void:
 					facing = nf
 					_refresh()
 			_anim += dt
-			if _anim > 0.26:
+			if _anim > 0.26 * anim_k:
 				_anim = 0
 				_frame = (_frame + 1) % 2
 				_refresh()
@@ -295,7 +303,48 @@ func _process(dt: float) -> void:
 	_animate(dt)
 	_gap_fade(dt)
 	_behind_counter()
+	_fx(dt)
 	queue_redraw()
+
+
+## Loncat, pukul & kena pukul
+func jump() -> void:
+	if air <= 0 and pose in ["stand", "walk"]:
+		vy = 760.0
+		air = 0.01
+		_refresh()
+
+
+func punch() -> void:
+	punch_t = 0.32
+	_refresh()
+
+
+func hurt() -> void:
+	hurt_t = 0.5
+	_refresh()
+
+
+func _fx(dt: float) -> void:
+	var was := [air > 0, punch_t > 0, hurt_t > 0]
+	if air > 0:
+		air += vy * dt
+		vy -= 2300.0 * dt
+		if air <= 0:
+			air = 0
+			vy = 0
+	if punch_t > 0: punch_t -= dt
+	if hurt_t > 0: hurt_t -= dt
+	if pivot:
+		pivot.position.y -= air
+		if punch_t > 0:
+			pivot.position.x = facing * 22.0 * sin(clampf(1.0 - punch_t / 0.32, 0, 1) * PI)
+		elif hurt_t > 0:
+			pivot.position.x = 5.0 * sin(hurt_t * 70.0)
+		else:
+			pivot.position.x = 0.0
+	if was != [air > 0, punch_t > 0, hurt_t > 0]:
+		_refresh()
 
 
 ## Barista & koki berdiri di balik konter Gerbong Makan (kakinya tertutup konter).

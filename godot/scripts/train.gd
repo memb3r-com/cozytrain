@@ -16,12 +16,12 @@ static var _wtex := {}
 ## tables = x meja (penumpang duduk di kiri & kanannya), off = jarak kursi dari meja,
 ## sit = y kaki penumpang duduk, bunks = [x, y kasur bawah, y kasur atas], post = tempat jaga kru.
 const WLAYOUT := {
-	"eko": {"tables": [200, 406, 612, 819, 1025, 1231], "off": 68, "sit": 498, "rack": [125, [100, 264], [299, 430], [505, 676], [711, 881], [917, 1088], [1123, 1225]]},
+	"eko": {"tables": [200, 406, 612, 819, 1025, 1231], "off": 68, "sit": 498, "rack": [125, [100, 264], [299, 430], [505, 676], [711, 881], [917, 1088], [1123, 1225]], "plants": [207, 416, 620, 789, 1029, 1236]},
 	"bisnis": {"tables": [220, 467, 715, 962, 1210], "off": 84, "sit": 498, "rack": [125, [92, 296], [337, 543], [584, 791], [831, 1039], [1079, 1282]]},
-	"eksekutif": {"tables": [250, 560, 868, 1180], "off": 104, "sit": 498, "rack": [125, [97, 355], [405, 664], [715, 975], [1025, 1282]]},
-	"luxury": {"tables": [305, 715, 1127], "off": 136, "sit": 500, "rack": [116, [50, 1288]]},
-	"makan": {"tables": [600, 892, 1187], "off": 102, "sit": 498, "post": 262, "rack": [100, [1040, 1274]]},
-	"restorasi": {"post_koki": 520, "post": 1040},
+	"eksekutif": {"tables": [250, 560, 868, 1180], "off": 104, "sit": 498, "rack": [125, [97, 355], [405, 664], [715, 975], [1025, 1282]], "plants": [181, 286, 484, 915, 1082, 1212]},
+	"luxury": {"tables": [305, 715, 1127], "off": 136, "sit": 500, "rack": [116, [50, 1288]], "plants": [61, 650, 1054]},
+	"makan": {"tables": [600, 892, 1187], "off": 102, "sit": 498, "post": 262, "rack": [100, [1040, 1274]], "plants": [460, 601, 1081, 1217]},
+	"restorasi": {"post_koki": 520, "post": 1040, "plants": [203, 343, 600, 902, 1204]},
 	"sleeper": {"bunks": [[300, 457, 318], [712, 457, 318], [1122, 457, 318]]},
 	"lokomotif": {"masinis": [500, 774], "seat": [492, 513]},
 }
@@ -102,6 +102,35 @@ static func rack_x(rk: Dictionary, x: float, w: float) -> float:
 			bd = absf(cx - x)
 			best = cx
 	return best
+
+
+## Tanaman di gerbong ke-i (x dunia)
+static func plants(i: int) -> Array:
+	var k := art_key(i)
+	var out := []
+	if i == 0 and k == "lokomotif":
+		for px in [608, 678]:
+			out.append(art_pt(0, k, px + float(WART[k].ox), 0).x)
+		return out
+	if k == "" or not WLAYOUT.has(k) or not WLAYOUT[k].has("plants"):
+		return out
+	for px in WLAYOUT[k].plants:
+		out.append(art_pt(i, k, float(px) + float(WART[k].ox), 0).x)
+	return out
+
+
+## Kucing di kabin belakang lokomotif (dunia) atau Vector2.INF
+static func cat_pos() -> Vector2:
+	if art_key(0) != "lokomotif":
+		return Vector2.INF
+	return art_pt(0, "lokomotif", 790 + float(WART.lokomotif.ox), 600 + float(WART.lokomotif.oy))
+
+
+## Batas kiri ruang kabin belakang lokomotif yang bisa dimasuki pemain
+static func loco_cabin_x() -> float:
+	if art_key(0) != "lokomotif":
+		return car_x(1) + 30
+	return art_pt(0, "lokomotif", 600 + float(WART.lokomotif.ox), 0).x
 
 
 ## Lantai di balik konter Gerbong Makan (dunia), tempat barista & koki berdiri.

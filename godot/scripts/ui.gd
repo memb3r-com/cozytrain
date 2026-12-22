@@ -28,6 +28,8 @@ var _portraits := {}
 var joy_ctl: Control
 var act_btn: Button
 var menu_btn: Button
+var run_held := false
+var punch_btn: Button
 var sheet_sc: ScrollContainer
 var _sdrag := false
 var _sdrag_y := 0.0
@@ -372,6 +374,30 @@ func _build_controls() -> void:
 	menu_btn.offset_top = -430
 	menu_btn.offset_bottom = -372
 	root.add_child(menu_btn)
+	# tombol gerak bebas: lari (tahan), loncat, pukul / lempar
+	var mk := func(t: String, col: Color, l: float, tp: float) -> Button:
+		var b: Button = btn(t, col, func(): pass, false, 24)
+		b.anchor_left = 1
+		b.anchor_right = 1
+		b.anchor_top = 1
+		b.anchor_bottom = 1
+		b.offset_left = l
+		b.offset_right = l + 150
+		b.offset_top = tp
+		b.offset_bottom = tp + 76
+		for st in ["normal", "focus", "hover", "pressed", "disabled"]:
+			var sbx: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
+			sbx.set_corner_radius_all(40)
+			b.add_theme_stylebox_override(st, sbx)
+		root.add_child(b)
+		return b
+	var rb: Button = mk.call("Lari", D.C_CREAM2, -470.0, -300.0)
+	rb.button_down.connect(func(): run_held = true)
+	rb.button_up.connect(func(): run_held = false)
+	var jb: Button = mk.call("Loncat", D.C_YELLOW, -470.0, -214.0)
+	jb.button_down.connect(func(): g.player_jump())
+	punch_btn = mk.call("Pukul", D.C_PINK, -630.0, -258.0)
+	punch_btn.button_down.connect(func(): g.player_punch())
 	refresh_action()
 
 
@@ -505,6 +531,7 @@ func refresh_action() -> void:
 	if g.is_server(g.player):
 		t += "\nKeranjang %d/%d" % [g.cart_count(g.player), g.cart_cap(g.player)]
 	act_btn.text = t
+	if punch_btn: punch_btn.text = "Lempar" if g.held_prop else "Pukul"
 	if menu_btn:
 		menu_btn.visible = g.is_server(g.player)
 		menu_btn.text = "Menu Troli"
