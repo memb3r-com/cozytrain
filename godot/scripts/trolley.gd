@@ -6,7 +6,7 @@ extends Node2D
 var g
 var owner_n: Npc
 var facing := 1
-var _attached := true
+var carried := true          # false: troli ditinggal (diparkir) di tempatnya
 
 # geometri dari gambar "dorong" pramugari (px sumber), skala = skala sprite pemain
 const CX := 145.0
@@ -36,7 +36,7 @@ func target() -> Vector2:
 
 ## Pemilik sedang berdiri memegang troli (pose dorong saat diam)
 func holding() -> bool:
-	return owner_n.pose == "stand" and position.distance_to(target()) < 6 and facing == owner_n.facing
+	return carried and owner_n.pose == "stand" and position.distance_to(target()) < 6 and facing == owner_n.facing
 
 
 func _process(dt: float) -> void:
@@ -45,8 +45,8 @@ func _process(dt: float) -> void:
 		return
 	if get_parent() != owner_n.get_parent():
 		return
-	var pushing: bool = owner_n.is_moving() and owner_n.pose == "walk"
-	if not pushing and owner_n.pose == "work" and position.distance_to(target()) < 6:
+	var pushing: bool = carried and owner_n.is_moving() and owner_n.pose == "walk"
+	if carried and not pushing and owner_n.pose == "work" and position.distance_to(target()) < 6:
 		# saat menyapa / menunjuk / mengangkat: troli digeser sedikit, diparkir di samping
 		position.x += 46.0 * _s() * facing
 	if pushing:
@@ -60,7 +60,7 @@ func _process(dt: float) -> void:
 
 
 func is_pushed() -> bool:
-	return owner_n and owner_n.is_moving() and owner_n.pose == "walk" and position.distance_to(target()) < 12
+	return carried and owner_n and owner_n.is_moving() and owner_n.pose == "walk" and position.distance_to(target()) < 12
 
 
 func hit(wp: Vector2) -> bool:
@@ -109,7 +109,7 @@ func _draw() -> void:
 			draw_texture_rect(Spr.icon(items[k], 96), Rect2(Vector2(minf(p0.x, p1.x), p0.y), Vector2(absf(p1.x - p0.x), p1.y - p0.y)), false)
 			k += 1
 	# penanda: troli milikmu bisa diketuk
-	if owner_n and owner_n.kind == "player" and not owner_n.is_moving():
+	if owner_n and owner_n.kind == "player" and (not owner_n.is_moving() or not carried):
 		var tp := _P(145, 176) + Vector2(0, -6 + 4 * sin(Time.get_ticks_msec() / 250.0))
 		draw_circle(tp, 15, Color("fff8e8"))
 		draw_arc(tp, 15, 0, TAU, 24, D.C_LINE, 2.5)

@@ -188,6 +188,13 @@ func _ready() -> void:
 		print("HOST before ", crew_count("pramugari"), crew_count("pramugara"))
 		trim_hosts()
 		print("HOST after ", crew_count("pramugari"), crew_count("pramugara"), " nodes ", crew.filter(func(c): return c.d.role in D.HOSTS).size())
+	if _args.has("leavetest"):
+		await get_tree().create_timer(2.0).timeout
+		leave_trolley()
+		joy = 1.0
+		await get_tree().create_timer(1.2).timeout
+		joy = 0.0
+		print("LEAVE carrying ", carrying(player), " dist ", trolley_of(player).position.x - player.position.x)
 	if _args.has("popup"):
 		ui.popup("Naik Level!", "Naik ke Level 2! +5 Diamond\nTerbuka: Gerbong Bagasi, Gerbong Barang, Kondektur, Barista Kereta, Petugas Keamanan, Petugas Tiket, Upgrade Ekonomi Premium")
 	if _args.has("shot"):
@@ -1504,6 +1511,38 @@ func trolley_of(n: Npc) -> Node2D:
 	return t if t != null and is_instance_valid(t) else null
 
 
+## Troli dibawa atau ditinggal (hanya karakter utama; kru AI selalu membawa).
+func carrying(n: Npc) -> bool:
+	var t := trolley_of(n)
+	return t != null and t.carried
+
+
+func leave_trolley() -> void:
+	var t := trolley_of(player)
+	if t:
+		t.carried = false
+		toast("Troli ditinggal di sini — ketuk troli untuk membawanya lagi")
+
+
+func take_trolley() -> void:
+	var t := trolley_of(player)
+	if t == null or t.carried:
+		return
+	var tx: float = t.position.x - t.offset_x() * player.facing
+	if absf(player.position.x - tx) > 30:
+		player_q.clear()
+		_release(player)
+		player.busy = false
+		player.go([Vector2(tx, D.FLOOR_Y)], func():
+			if is_instance_valid(t):
+				t.carried = true
+				player.facing = t.facing)
+	else:
+		t.carried = true
+		player.facing = t.facing
+	toast("Troli dibawa")
+
+
 func _sync_trolleys() -> void:
 	var owners: Array = []
 	if player and is_instance_valid(player): owners.append(player)
@@ -1551,6 +1590,10 @@ func drop_item(item: String, wp: Vector2) -> void:
 		return
 	if not has_in_cart(player, item):
 		toast("%s habis di troli" % D.ITEMS[item].name)
+		return
+	var tt := trolley_of(player)
+	if tt and not tt.carried and absf(tt.position.x - best.position.x) > 700:
+		toast("Troli terlalu jauh — bawa trolinya ke dekat penumpang")
 		return
 	if best.d.rby != null and is_instance_valid(best.d.rby) and best.d.rby != player:
 		_release(best.d.rby)
@@ -1832,8 +1875,8 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 			if pr == "need":
 				continue                 # tunggu dibuat barista / koki
 			if p.d.req != "" and p.d.rby == null and p.d.get("pby") == null and p.d.state == "seated" and _can_item(n, p.d.req, pr):
-				if needs_cart(p.d.req, pr) and not has_in_cart(n, p.d.req):
-					continue           # ambil dulu di Gerbong Makan
+				if needs_cart(p.d.req, pr) and (not has_in_cart(n, p.d.req) or (n.kind == "player" and not carrying(n))):
+					continue           # ambil dulu di Gerbong Makan / bawa troli
 				var dd := absf(p.position.x - x)
 				if p.d.get("called", false): dd *= 0.2      # dipanggil pramugari: prioritas
 				if dd < bd and dd <= reach and _in_zone(n, p.position.x):
@@ -1871,7 +1914,7 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 					bd = kx * 0.6
 					best = {"t": "call", "o": k}
 	# isi keranjang di Gerbong Makan: kalau dekat konter (manual) atau ada pesanan yang barangnya habis
-	if is_server(n) and supply_wagon() > 0 and cart_count(n) < cart_cap(n):
+	if is_server(n) and supply_wagon() > 0 and cart_count(n) < cart_cap(n) and (n.kind != "player" or carrying(n)):
 		var dsx := absf(supply_x() - x)
 		if manual:
 			if dsx <= reach and dsx < bd:
@@ -2232,6 +2275,9 @@ func player_do(j: Dictionary) -> void:
 		return
 	if player_q.size() >= 6:
 		toast("Antrean tugasmu penuh")
+		return
+	if j.t == "req" and needs_cart(j.o.d.req, j.o.d.get("prep", "")) and has_in_cart(player, j.o.d.req) and not carrying(player) and trolley_of(player):
+		toast("Troli ditinggal — ketuk troli untuk membawanya, atau tahan & geser dari menu troli")
 		return
 	if j.t == "req" and needs_cart(j.o.d.req, j.o.d.get("prep", "")) and not has_in_cart(player, j.o.d.req):
 		if int(loadout().get(j.o.d.req, 0)) == 0:
@@ -2711,6 +2757,9 @@ func _tap(wp: Vector2) -> void:
 	var lp := wp - root.position
 	var mt := trolley_of(player) if player else null
 	if mt and mt.hit(wp) and ui:
+		if not mt.carried:
+			take_trolley()
+			return
 		ui.open_tray()
 		return
 	for p0 in passengers:

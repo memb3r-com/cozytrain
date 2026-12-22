@@ -357,7 +357,9 @@ func _build_controls() -> void:
 		sbx.set_corner_radius_all(80)
 		act_btn.add_theme_stylebox_override(st, sbx)
 	root.add_child(act_btn)
-	menu_btn = btn("Menu Troli", D.C_YELLOW, func(): open_sheet("troli"), false, 24)
+	menu_btn = btn("Menu Troli", D.C_YELLOW, func():
+		if g.trolley_of(g.player) and not g.carrying(g.player): g.take_trolley()
+		else: open_tray(), false, 24)
 	menu_btn.anchor_left = 1
 	menu_btn.anchor_right = 1
 	menu_btn.anchor_top = 1
@@ -393,6 +395,9 @@ func open_tray() -> void:
 	var tl := lbl("Troli — tahan & geser ke meja penumpang", 26)
 	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hd.add_child(tl)
+	hd.add_child(btn("Tinggalkan troli", D.C_CREAM2, func():
+		close_tray()
+		g.leave_trolley(), false, 20))
 	hd.add_child(btn("Atur isi", D.C_YELLOW, func():
 		close_tray()
 		open_sheet("troli"), false, 20))
@@ -492,7 +497,9 @@ func refresh_action() -> void:
 	if g.is_server(g.player):
 		t += "\nKeranjang %d/%d" % [g.cart_count(g.player), g.cart_cap(g.player)]
 	act_btn.text = t
-	if menu_btn: menu_btn.visible = g.is_server(g.player)
+	if menu_btn:
+		menu_btn.visible = g.is_server(g.player)
+		menu_btn.text = "Menu Troli" if g.carrying(g.player) or g.trolley_of(g.player) == null else "Bawa Troli"
 	act_btn.disabled = h == "" or h == "Bekerja..." or h == "Isi di Gerbong Makan"
 
 

@@ -121,7 +121,7 @@ func _holds_trolley() -> bool:
 
 
 func _pushes_trolley() -> bool:
-	return art != "" and ART[art].has("dorong") and g != null and g.is_server(self) and g.trolley_of(self) != null
+	return art != "" and ART[art].has("dorong") and g != null and g.is_server(self) and g.carrying(self)
 
 
 const CREW_K := 1.2          # kru & karakter utama sedikit lebih besar, sebanding dengan penumpang yang duduk
