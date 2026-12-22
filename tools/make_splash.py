@@ -96,7 +96,7 @@ d.text((tx, ty + 10), title, font=f, fill=(120, 66, 34), stroke_width=16, stroke
 d.text((tx, ty), title, font=f, fill=(255, 246, 225), stroke_width=12, stroke_fill=(107, 58, 30))
 d.text((tx + 8, ty + 4), title, font=f, fill=(255, 214, 120))
 d.text((tx, ty), title, font=f, fill=(255, 248, 232))
-sub = "Attendant Simulator"
+sub = "Crew Simulator"
 sw = d.textlength(sub, font=f2)
 pad = 34
 box = ((W - sw) / 2 - pad, ty + 250, (W + sw) / 2 + pad, ty + 250 + 86)

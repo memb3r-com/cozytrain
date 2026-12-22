@@ -1,4 +1,4 @@
-# Cozy Train - Attendant Simulator
+# Cozy Train - Crew Simulator
 
 Game simulasi pramugari kereta bergaya cozy, dibuat dengan **Godot 4.7**. Gameplay-nya mengikuti Cozy Kost (seret & lepas, kru otomatis, pengacau, upgrade), tapi tampilannya **horizontal**, jadi enak dimainkan di PC maupun HP posisi lanskap.
 

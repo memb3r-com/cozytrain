@@ -1,11 +1,11 @@
 ; Engine configuration file.
-; Cozy Train - Attendant Simulator — Godot 4.7
+; Cozy Train - Crew Simulator — Godot 4.7
 
 config_version=5
 
 [application]
 
-config/name="Cozy Train - Attendant Simulator"
+config/name="Cozy Train - Crew Simulator"
 config/description="Game simulasi pramugari kereta yang cozy."
 run/main_scene="res://boot.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
