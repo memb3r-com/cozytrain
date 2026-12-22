@@ -228,6 +228,42 @@ func _ready() -> void:
 		someone_say_test()
 	if _args.has("propdbg"):
 		for pr in props: print("PROP ", pr.kind, " ", pr.position)
+	if _args.has("posetest"):
+		# foto tiap pose aksi karakter utama: loncat, pukul, tendang, siram, lari
+		await get_tree().create_timer(float(_args.posetest)).timeout
+		auto_zoom = false
+		var P := player
+		var snap := func(nm: String):
+			cam.position.x = P.position.x
+			_clamp_cam()
+			await get_tree().create_timer(0.05).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("/tmp/pose_%s.png" % nm)
+		player_jump()
+		await get_tree().create_timer(0.18).timeout
+		await snap.call("loncat")
+		await get_tree().create_timer(1.0).timeout
+		player_punch()
+		await get_tree().create_timer(0.1).timeout
+		await snap.call("pukul")
+		await get_tree().create_timer(0.6).timeout
+		player_kick()
+		await get_tree().create_timer(0.12).timeout
+		await snap.call("tendang")
+		await get_tree().create_timer(0.6).timeout
+		P.work_art = "siram"
+		P.work(1.4, func(): pass)
+		await get_tree().create_timer(0.2).timeout
+		await snap.call("siram")
+		await get_tree().create_timer(1.5).timeout
+		if carrying(P): leave_trolley()
+		_key_run = true
+		P.path = [P.position + Vector2(900, 0)]
+		P.set_pose("walk")
+		P.anim_k = 0.55
+		await get_tree().create_timer(0.3).timeout
+		await snap.call("lari")
+		get_tree().quit()
 	if _args.has("playtest"):
 		await get_tree().create_timer(float(_args.playtest) if str(_args.playtest).is_valid_float() else 1.0).timeout
 		var it := near_interact()
@@ -2746,6 +2782,7 @@ func do_interact(it: Dictionary) -> void:
 				add_xp(1)
 				_cat_cd = 60.0
 		"plant":
+			player.work_art = "siram"
 			player.work(1.4, func(): pass)
 			float_text(Vector2(it.x, it.y) + root.position, "Segar!", D.C_GREEN)
 			if float(_plant_cd.get(it.k, -1e9)) < float(S.min) - 240:
@@ -2819,6 +2856,24 @@ func player_punch() -> void:
 	var t := _punch_target(player, 130.0)
 	if t:
 		get_tree().create_timer(0.12).timeout.connect(func(): if is_instance_valid(t): hit_npc(t, 1.0))
+
+
+func player_kick() -> void:
+	if player == null or player.busy: return
+	if p_seat != "": player_stand_up()
+	player.path.clear()
+	player.set_pose("stand")
+	player.kick()
+	var t := _punch_target(player, 170.0)
+	if t:
+		var f := player.facing
+		get_tree().create_timer(0.16).timeout.connect(func():
+			if not is_instance_valid(t): return
+			hit_npc(t, 1.0)
+			# tendangan mendorong lawan yang sedang berdiri
+			if t.pose in ["stand", "walk"] and not t.d.get("state", "") in ["seated", "sit"]:
+				var tw := t.create_tween()
+				tw.tween_property(t, "position:x", t.position.x + f * 70.0, 0.18).set_ease(Tween.EASE_OUT))
 
 
 func someone_near(by: Npc, reach: float) -> bool:
@@ -3084,6 +3139,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 				player_jump()
 			KEY_Q, KEY_J:
 				player_punch()
+			KEY_K, KEY_R:
+				player_kick()
 			KEY_SHIFT:
 				_key_run = true
 			KEY_EQUAL, KEY_KP_ADD: _zoom_at(get_viewport_rect().size / 2, 1.15)

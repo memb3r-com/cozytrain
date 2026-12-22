@@ -70,6 +70,8 @@ var held := false
 var air := 0.0             # tinggi loncatan
 var vy := 0.0
 var punch_t := 0.0         # sedang memukul
+var kick_t := 0.0          # sedang menendang
+var work_art := ""         # pose khusus saat bekerja (mis. "siram")
 var hurt_t := 0.0          # baru kena pukul
 var anim_k := 1.0          # <1 = langkah lebih cepat (lari)
 var say_text := ""         # obrolan (gelembung teks)
@@ -93,21 +95,27 @@ func setup(p_game, p_kind: String, look: Dictionary, p_name := "") -> void:
 
 
 func _art_pose() -> String:
+	if kick_t > 0 and ART[art].has("tendang"): return "tendang"
+	if punch_t > 0 and ART[art].has("pukul"): return "pukul"
 	if punch_t > 0 and ART[art].has("marah"): return "marah"
 	if hurt_t > 0 and pose in ["stand", "walk"]: return "marah" if ART[art].has("marah") else "datar"
-	if air > 0 and pose in ["stand", "walk"]: return "jalan1"
+	if air > 0 and pose in ["stand", "walk"]: return "loncat" if ART[art].has("loncat") else "jalan1"
 	if _wave_t > 0 and pose == "stand": return _idle_pose
 	match pose:
 		"walk":
 			# pelayan berilustrasi troli: dorong troli (2 frame)
 			if _pushes_trolley():
 				return "dorongb" if _frame % 2 == 1 and ART[art].has("dorongb") else "dorong"
+			# lari: pose lari <-> kaki rapat, dengan sedikit pantulan badan
+			if anim_k < 0.9 and ART[art].has("lari"):
+				return "lari" if _frame % 2 == 0 else ("jalan1b" if ART[art].has("jalan1b") else "lari")
 			# siklus langkah tanpa melambai: jalan1 (kaki terbuka) <-> jalan1b (kaki rapat, tools/walk_mid.py)
 			if _frame % 2 == 1 and ART[art].has("jalan1b"):
 				return "jalan1b"
 			return "jalan1"
 		"work":
 			if face == "angry": return "marah"
+			if work_art != "" and ART[art].has(work_art): return work_art
 			var jt: String = job.get("t", "")
 			if jt == "greet" and ART[art].has("jalan2"): return "jalan2"      # melambai menyapa
 			if jt in ["guide", "call"] and ART[art].has("arah"): return "arah"
@@ -294,6 +302,7 @@ func _process(dt: float) -> void:
 		work_t += dt
 		if work_t >= work_dur:
 			work_dur = 0
+			work_art = ""
 			face = "happy"
 			set_pose("stand")
 			var cb2 := on_done
@@ -320,13 +329,18 @@ func punch() -> void:
 	_refresh()
 
 
+func kick() -> void:
+	kick_t = 0.45
+	_refresh()
+
+
 func hurt() -> void:
 	hurt_t = 0.5
 	_refresh()
 
 
 func _fx(dt: float) -> void:
-	var was := [air > 0, punch_t > 0, hurt_t > 0]
+	var was := [air > 0, punch_t > 0, hurt_t > 0, kick_t > 0]
 	if air > 0:
 		air += vy * dt
 		vy -= 2300.0 * dt
@@ -334,16 +348,21 @@ func _fx(dt: float) -> void:
 			air = 0
 			vy = 0
 	if punch_t > 0: punch_t -= dt
+	if kick_t > 0: kick_t -= dt
 	if hurt_t > 0: hurt_t -= dt
 	if pivot:
 		pivot.position.y -= air
 		if punch_t > 0:
 			pivot.position.x = facing * 22.0 * sin(clampf(1.0 - punch_t / 0.32, 0, 1) * PI)
+		elif kick_t > 0:
+			pivot.position.x = facing * 16.0 * sin(clampf(1.0 - kick_t / 0.45, 0, 1) * PI)
+		elif pose == "walk" and anim_k < 0.9:
+			pivot.position.y -= 7.0 if _frame % 2 == 0 else 0.0
 		elif hurt_t > 0:
 			pivot.position.x = 5.0 * sin(hurt_t * 70.0)
 		else:
 			pivot.position.x = 0.0
-	if was != [air > 0, punch_t > 0, hurt_t > 0]:
+	if was != [air > 0, punch_t > 0, hurt_t > 0, kick_t > 0]:
 		_refresh()
 
 

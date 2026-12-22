@@ -30,6 +30,7 @@ var act_btn: Button
 var menu_btn: Button
 var run_held := false
 var punch_btn: Button
+var kick_btn: Button
 var sheet_sc: ScrollContainer
 var _sdrag := false
 var _sdrag_y := 0.0
@@ -390,6 +391,8 @@ func _build_controls() -> void:
 	rb.button_up.connect(func(): run_held = false)
 	punch_btn = _corner_btn("Pukul", D.C_PINK, -300, -425, 120, 100, 22)
 	punch_btn.button_down.connect(func(): g.player_punch())
+	kick_btn = _corner_btn("Tendang", D.C_ORANGE, -440, -425, 130, 100, 21)
+	kick_btn.button_down.connect(func(): g.player_kick())
 	menu_btn = _corner_btn("Troli", D.C_YELLOW, -115, -405, 170, 80, 22)
 	menu_btn.pressed.connect(func(): open_tray())
 	refresh_action()
@@ -528,6 +531,7 @@ func refresh_action() -> void:
 	if punch_btn:
 		punch_btn.text = "Lempar" if g.held_prop else "Pukul"
 		punch_btn.visible = g.held_prop != null or g.someone_near(g.player, 230.0)
+		if kick_btn: kick_btn.visible = g.someone_near(g.player, 260.0)
 	if menu_btn:
 		menu_btn.visible = g.is_server(g.player)
 		menu_btn.text = "Troli %d/%d" % [g.cart_count(g.player), g.cart_cap(g.player)]
