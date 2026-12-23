@@ -170,3 +170,6 @@ print("konter")
 # barang bawaan di atas meja dihapus (game menggambar pesanan penumpang di meja)
 import subprocess, sys as _sys
 subprocess.run([_sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "clear_tables.py")], check=True)
+
+# anak tangga di ujung gerbong dihapus: lantai datar
+subprocess.run([_sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "remove_steps.py")], check=True)

@@ -384,6 +384,11 @@ func _build_controls() -> void:
 	# kanan bawah: satu tombol aksi besar + tombol kecil di sekelilingnya
 	act_btn = _corner_btn("Aksi", D.C_GREEN, -150, -230, 220, 220, 28)
 	act_btn.pressed.connect(func(): g.player_action())
+	act_btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	act_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	act_btn.expand_icon = true
+	act_btn.add_theme_constant_override("icon_max_width", 92)
+	act_btn.add_theme_font_size_override("font_size", 26)
 	var jb := _corner_btn("Loncat", D.C_YELLOW, -355, -140, 120, 120, 22)
 	jb.button_down.connect(func(): g.player_jump())
 	var rb := _corner_btn("Lari", D.C_CREAM2, -370, -290, 120, 120, 22)
@@ -394,7 +399,12 @@ func _build_controls() -> void:
 	kick_btn = _corner_btn("Tendang", D.C_ORANGE, -440, -425, 130, 100, 21)
 	kick_btn.button_down.connect(func(): g.player_kick())
 	menu_btn = _corner_btn("Troli", D.C_YELLOW, -115, -405, 170, 80, 22)
-	menu_btn.pressed.connect(func(): open_tray())
+	# tidak sedang memegang troli: tombol ini = ambil troli; kalau sudah dipegang = buka menu troli
+	menu_btn.pressed.connect(func():
+		if g.trolley_of(g.player) != null and not g.carrying(g.player):
+			g.take_trolley()
+		else:
+			open_tray())
 	refresh_action()
 
 
@@ -527,6 +537,7 @@ func refresh_action() -> void:
 	# tombol adaptif: hanya muncul kalau ada yang bisa dilakukan
 	act_btn.text = h
 	act_btn.visible = h != ""
+	act_btn.icon = g.action_icon() if h != "" else null
 	act_btn.disabled = h == "Bekerja..." or h == "Isi di Gerbong Makan"
 	if punch_btn:
 		punch_btn.text = "Lempar" if g.held_prop else "Pukul"
@@ -534,7 +545,11 @@ func refresh_action() -> void:
 		if kick_btn: kick_btn.visible = g.someone_near(g.player, 260.0)
 	if menu_btn:
 		menu_btn.visible = g.is_server(g.player)
-		menu_btn.text = "Troli %d/%d" % [g.cart_count(g.player), g.cart_cap(g.player)]
+		var tr = g.trolley_of(g.player)
+		if tr != null and not g.carrying(g.player):
+			menu_btn.text = "Ambil troli"
+		else:
+			menu_btn.text = "Troli %d/%d" % [g.cart_count(g.player), g.cart_cap(g.player)]
 
 
 func _nav(id: String) -> void:

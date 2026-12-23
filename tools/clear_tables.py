@@ -99,6 +99,16 @@ def process(k):
 	bl = cv2.GaussianBlur(out, (3, 3), 0)
 	m3 = mask[:, :, None] > 0
 	out = np.where(m3, bl, out)
+	# kembalikan lampu meja (badan & leher lampu) dari gambar asli, kecuali sisa cangkir putih
+	for cx, ys, tw in TABLES.get(k, []):
+		x0, x1, y0, y1 = cx - 13, cx + 14, ys - 36, ys + 1
+		o = rgb[y0:y1, x0:x1].astype(int)
+		lum = o.mean(2)
+		sat = o.max(2) - o.min(2)
+		cup = (lum > 205) & (sat < 45)
+		diff = np.abs(o - out[y0:y1, x0:x1].astype(int)).sum(2) > 12
+		m = diff & ~cup
+		out[y0:y1, x0:x1][m] = rgb[y0:y1, x0:x1][m]
 	im[:, :, :3] = out
 	cv2.imwrite(p, im)
 	cv2.imwrite("/tmp/mask_%s.png" % k, mask * 255)

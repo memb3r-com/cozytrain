@@ -236,6 +236,27 @@ func _ready() -> void:
 		someone_say_test()
 	if _args.has("propdbg"):
 		for pr in props: print("PROP ", pr.kind, " ", pr.position)
+	if _args.has("icontest"):
+		await get_tree().create_timer(float(_args.icontest)).timeout
+		auto_zoom = false
+		var ps := passengers.filter(func(q): return q.d.state == "seated" and q.get_parent() == root)
+		var q1: Npc = ps[0]
+		q1.d.req = D.MEALS[0]
+		q1.d.prep = ""
+		if trolley_of(player): leave_trolley()
+		for nm in ["req", "koper"]:
+			if nm == "koper":
+				_clear_req(q1)
+				q1.d.req = "koper"
+				q1.d.bag = "koper_besar"
+				q1.d.bag_up = false
+			player.position.x = q1.position.x - 60
+			cam.position.x = q1.position.x
+			_clamp_cam()
+			await get_tree().create_timer(0.6).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("/tmp/icon_%s.png" % nm)
+		get_tree().quit()
 	if _args.has("servetest"):
 		# foto: nampan berisi pesanan, tas penumpang diangkat, barang di meja
 		await get_tree().create_timer(float(_args.servetest)).timeout
@@ -2039,10 +2060,13 @@ func player_action() -> void:
 	if player == null or player.busy:
 		return
 	var it := near_interact()
-	if not it.is_empty() and (it.t in ["stand", "drop", "sit", "door", "light", "cat", "plant", "pick"]) and (it.t in ["stand", "drop"] or _find_job(player, true, 220.0).is_empty()):
+	if not it.is_empty() and (it.t in ["stand", "drop", "sit", "door", "light", "cat", "plant", "pick"]) and (it.t in ["stand", "drop"] or _player_job().is_empty()):
 		do_interact(it)
 		return
-	var j := _find_job(player, true, 220.0)
+	var j := _player_job()
+	if not j.is_empty() and j.t == "order":
+		order_from_kitchen(j.o)
+		return
 	if j.is_empty():
 		toast("Tidak ada tugas %s di dekatmu" % D.CREW[prole()].name)
 		return
@@ -2058,7 +2082,7 @@ func action_hint() -> String:
 	var it := near_interact()
 	if not it.is_empty() and it.t in ["stand", "drop"]:
 		return it.label
-	var j := _find_job(player, true, 220.0)
+	var j := _player_job()
 	if j.is_empty() and not it.is_empty():
 		return it.label
 	if j.is_empty():
@@ -2066,17 +2090,116 @@ func action_hint() -> String:
 			return "Isi di Gerbong Makan"
 		return ""
 	match j.t:
+		"order": return "Minta %s buatkan" % ("koki" if _maker(j.o.d.req) == "koki" else "barista")
 		"restock": return "Isi keranjang"
 		"chat": return "Ngobrol"
 		"greet": return "Sapa penumpang"
 		"guide": return "Tunjukkan kursi"
 		"call": return "Panggil " + ("Petugas Medis" if j.o.kind == "pass" else "Keamanan")
-		"req": return "Antar " + D.ITEMS[j.o.d.req].name.to_lower()
+		"req": return "Angkat koper" if j.o.d.req == "koper" else "Antar"
 		"prep": return "Buat " + D.ITEMS[j.o.d.req].name.to_lower()
 		"trash": return "Bersihkan"
 		"repair": return "Perbaiki"
 		"kacau": return "Tangani"
 	return "Kerjakan"
+
+
+## Tugas tombol aksi pemain. Kalau tidak ada tugas (atau cuma ngobrol) tapi di dekatnya ada penumpang
+## yang memesan barang yang tidak ada di troli: "minta koki/barista buatkan".
+func _player_job() -> Dictionary:
+	var j := _find_job(player, true, 220.0)
+	if (j.is_empty() or j.t == "chat") and is_server(player):
+		var o := _order_target()
+		if o: return {"t": "order", "o": o}
+	return j
+
+
+func _maker(item: String) -> String:
+	return "koki" if item in D.MEALS or D.ITEMS[item].get("kind", "") == "makan" else "barista"
+
+
+func _order_target() -> Npc:
+	var best: Npc = null
+	var bd := 220.0
+	for p in passengers:
+		var rq: String = p.d.get("req", "")
+		if rq == "" or p.d.state != "seated" or p.d.get("kitchen", false) or p.d.rby != null:
+			continue
+		if not (rq in D.CART_ITEMS) or has_in_cart(player, rq) or not _can_item(player, rq, ""):
+			continue
+		var dd := absf(p.position.x - player.position.x)
+		if dd < bd and absf(p.position.y - player.position.y) < 300:
+			bd = dd
+			best = p
+	return best
+
+
+## Pesan ke dapur: koki / barista membuatkan, lalu barangnya dimasukkan ke troli pemain.
+func order_from_kitchen(p: Npc) -> void:
+	var it: String = p.d.req
+	var who := _maker(it)
+	if cart_count(player) >= cart_cap(player):
+		toast("Troli penuh — antar dulu isinya")
+		return
+	p.d.kitchen = true
+	var maker: Npc = null
+	for c in crew:
+		if is_instance_valid(c) and c.d.get("role", "") == who:
+			maker = c
+			break
+	var nm := (maker.nm if maker else ("Bu Sari" if who == "koki" else "Mas Bayu"))
+	player.say("%s, tolong buatkan %s ya!" % [("Bu" if who == "koki" else "Mas"), D.ITEMS[it].name.to_lower()])
+	toast("%s membuatkan %s…" % [nm, D.ITEMS[it].name.to_lower()])
+	if maker and not maker.busy:
+		maker.say("Siap, segera!")
+		maker.work(4.0, func(): pass)
+	var dur := float(D.ITEMS[it].get("dur", 2.0)) * 2.5
+	get_tree().create_timer(dur).timeout.connect(func():
+		if is_instance_valid(p): p.d.kitchen = false
+		if cart_count(player) >= cart_cap(player):
+			toast("%s siap, tapi troli penuh" % D.ITEMS[it].name)
+			return
+		cart(player)[it] = int(cart(player).get(it, 0)) + 1
+		toast("%s sudah masuk troli" % D.ITEMS[it].name)
+		if ui: ui.refresh_action())
+
+
+## Gambar untuk tombol aksi hijau (barang yang diantar, tas yang diangkat, tanaman, dll.)
+func action_icon() -> Texture2D:
+	if player == null or not is_instance_valid(player) or player.busy:
+		return null
+	var it := near_interact()
+	var j := {}
+	if it.is_empty() or not (it.t in ["stand", "drop"]):
+		j = _player_job()
+	if j.is_empty() and not it.is_empty():
+		match it.t:
+			"plant": return Spr.icon("plant", 96)
+			"cat": return Spr.icon("cat", 96)
+			"door": return Spr.icon("door", 96)
+			"light": return Spr.icon("light", 96)
+			"sit", "stand": return Spr.icon("seat", 96)
+		return null
+	if j.is_empty():
+		if is_server(player) and _missing_cart_req(player): return Spr.icon("serve", 96)
+		return null
+	match j.t:
+		"req", "prep", "order":
+			var rq: String = j.o.d.req
+			if rq == "koper":
+				var b: String = j.o.d.get("bag", "")
+				if b != "" and ResourceLoader.exists("res://assets/bags/%s.png" % b):
+					return load("res://assets/bags/%s.png" % b)
+			return Spr.icon(rq, 96)
+		"restock": return Spr.icon("serve", 96)
+		"chat": return Spr.icon("chat", 96)
+		"greet": return Spr.icon("wave", 96)
+		"guide": return Spr.icon("guide", 96)
+		"call": return Spr.icon("alert", 96)
+		"trash": return Spr.icon("broom", 96)
+		"repair": return Spr.icon("wrench", 96)
+		"kacau": return Spr.icon("alert", 96)
+	return null
 
 
 ## Ada pesanan yang bisa kuantar tapi barangnya tidak ada di keranjang?
@@ -2870,7 +2993,7 @@ func near_interact() -> Dictionary:
 		for px in Train.plants(i):
 			if absf(px - x) < bd:
 				bd = absf(px - x)
-				best = {"t": "plant", "label": "Siram tanaman", "x": px, "y": D.FLOOR_Y - 120, "k": "%d:%d" % [i, int(px)]}
+				best = {"t": "plant", "label": "Siram", "x": px, "y": D.FLOOR_Y - 120, "k": "%d:%d" % [i, int(px)]}
 	for i in range(0, S.wagons.size()):
 		var a := Train.car_x(i) + Train.car_w(i)
 		var b := Train.car_x(i + 1)
