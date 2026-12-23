@@ -421,6 +421,11 @@ func _build_scene() -> void:
 	root = Node2D.new()
 	add_child(root)
 	tb = _layer("back", 0)
+	var ti := Node2D.new()
+	ti.set_script(preload("res://scripts/table_items.gd"))
+	ti.g = self
+	ti.z_index = 0
+	root.add_child(ti)
 	tm = _layer("mid", 2)
 	tf = _layer("front", 5)
 	plat_node = Node2D.new()

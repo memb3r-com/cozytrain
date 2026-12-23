@@ -34,3 +34,31 @@ for n in ["dorong", "dorongb"]:
 	a[~keep & al, 3] = 0
 	Image.fromarray(a).save(p)
 	print(n, int(rm.sum()))
+
+# rapikan: buang serpihan tipis di sisi kanan (sisa garis gagang/tiang) & tambal celah baris di keliman rok
+for n in ["dorong", "dorongb"]:
+	p = os.path.join(ROOT, "godot/assets/chars/pemain", n + ".png")
+	a = np.asarray(Image.open(p).convert("RGBA")).copy()
+	h, w = a.shape[:2]
+	al = a[:, :, 3] > 40
+	op = ndimage.binary_opening(al, structure=np.ones((3, 3)), iterations=1)
+	lab, k = ndimage.label(op)
+	sz = ndimage.sum(op, lab, range(1, k + 1))
+	body = lab == (int(np.argmax(sz)) + 1)
+	body = ndimage.binary_dilation(body, iterations=1)
+	xs = np.arange(w)[None, :]
+	ys = np.arange(h)[:, None]
+	rm = (a[:, :, 3] > 0) & ~body & (xs >= 88) & (ys > 150)
+	a[rm, 3] = 0
+	# celah 1-3 baris transparan di tengah badan (sambungan frame tengah): isi dari baris di atasnya
+	al = a[:, :, 3] > 200
+	for y in range(1, h - 3):
+		for x in range(w):
+			if not al[y, x] and al[y - 1, x]:
+				for dy in (1, 2, 3):
+					if y + dy < h and al[y + dy, x]:
+						for yy in range(y, y + dy):
+							a[yy, x] = a[y - 1, x]
+						break
+	Image.fromarray(a).save(p)
+	print("rapi", n, int(rm.sum()))
