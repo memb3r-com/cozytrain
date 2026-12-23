@@ -30,6 +30,8 @@ var act_btn: Button
 var menu_btn: Button
 var run_held := false
 var punch_btn: Button
+var act_icon: TextureRect
+var act_lbl: Label
 var kick_btn: Button
 var sheet_sc: ScrollContainer
 var _sdrag := false
@@ -384,11 +386,32 @@ func _build_controls() -> void:
 	# kanan bawah: satu tombol aksi besar + tombol kecil di sekelilingnya
 	act_btn = _corner_btn("Aksi", D.C_GREEN, -150, -230, 220, 220, 28)
 	act_btn.pressed.connect(func(): g.player_action())
-	act_btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	act_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	act_btn.expand_icon = true
-	act_btn.add_theme_constant_override("icon_max_width", 92)
-	act_btn.add_theme_font_size_override("font_size", 26)
+	# isi tombol: gambar di atas, tulisan di bawah — semuanya di dalam lingkaran
+	var box := VBoxContainer.new()
+	box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	box.offset_left = 34
+	box.offset_right = -34
+	box.offset_top = 30
+	box.offset_bottom = -34
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 2)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	act_btn.add_child(box)
+	act_icon = TextureRect.new()
+	act_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	act_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	act_icon.custom_minimum_size = Vector2(0, 76)
+	act_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(act_icon)
+	act_lbl = Label.new()
+	act_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	act_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	act_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	act_lbl.max_lines_visible = 2
+	act_lbl.add_theme_font_size_override("font_size", 22)
+	act_lbl.add_theme_color_override("font_color", act_btn.get_theme_color("font_color"))
+	act_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(act_lbl)
 	var jb := _corner_btn("Loncat", D.C_YELLOW, -355, -140, 120, 120, 22)
 	jb.button_down.connect(func(): g.player_jump())
 	var rb := _corner_btn("Lari", D.C_CREAM2, -370, -290, 120, 120, 22)
@@ -535,9 +558,13 @@ func refresh_action() -> void:
 		return
 	var h: String = g.action_hint()
 	# tombol adaptif: hanya muncul kalau ada yang bisa dilakukan
-	act_btn.text = h
+	act_btn.text = ""
 	act_btn.visible = h != ""
-	act_btn.icon = g.action_icon() if h != "" else null
+	var ic: Texture2D = g.action_icon() if h != "" else null
+	act_icon.texture = ic
+	act_icon.visible = ic != null
+	act_lbl.text = h
+	act_lbl.add_theme_font_size_override("font_size", 28 if ic == null and h.length() < 12 else (22 if h.length() < 16 else 19))
 	act_btn.disabled = h == "Bekerja..." or h == "Isi di Gerbong Makan"
 	if punch_btn:
 		punch_btn.text = "Lempar" if g.held_prop else "Pukul"
@@ -801,6 +828,10 @@ func _section(list: VBoxContainer, t: String) -> void:
 func _portrait(role: String, kacau := "") -> Texture2D:
 	var k := role + "|" + kacau
 	if not _portraits.has(k):
+		# pengacau berilustrasi: pakai gambar aslinya
+		if kacau != "" and Npc.ART.has("kacau_" + kacau):
+			_portraits[k] = Npc.art_tex("kacau_" + kacau, "diam")
+			return _portraits[k]
 		var L := Spr.random_look(role, kacau)
 		var ar := Npc.art_role(L)
 		_portraits[k] = Npc.art_tex(ar, "diam") if ar != "" else Spr.tex(L, "stand")
@@ -1181,9 +1212,104 @@ func popup(t: String, msg: String, ok_text := "Oke", ok_cb := Callable(), tex: T
 
 func kacau_intro(id: String) -> void:
 	var kd: Dictionary = D.KACAU[id]
-	var by := []
+	var roles := []
 	for role in D.CREW_ORDER:
 		for c in D.CREW[role].cat:
-			if c in kd.by and not (D.CREW[role].name in by):
-				by.append(D.CREW[role].name)
-	popup("Pengacau baru: " + kd.name, kd.desc + "\n\nKetuk dia (tanda !) untuk menangani sendiri, atau rekrut: " + ", ".join(by) + ".", "Siap!", Callable(), _portrait("", id))
+			if c in kd.by and not (role in roles):
+				roles.append(role)
+	var dim := ColorRect.new()
+	dim.color = Color(0.15, 0.1, 0.06, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(dim)
+	_full(dim)
+	var pn := PanelContainer.new()
+	var pst: StyleBoxFlat = sb(D.C_CREAM, 34, 6)
+	pst.set_content_margin_all(30)
+	pn.add_theme_stylebox_override("panel", pst)
+	pn.anchor_left = 0.5
+	pn.anchor_right = 0.5
+	pn.anchor_top = 0.5
+	pn.anchor_bottom = 0.5
+	pn.offset_left = -560
+	pn.offset_right = 560
+	pn.offset_top = -300
+	pn.offset_bottom = 300
+	dim.add_child(pn)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 34)
+	pn.add_child(hb)
+	# kiri: kartu gambar pengacau (pose beraksi) berlatar merah muda + tanda !
+	var card := PanelContainer.new()
+	var cst: StyleBoxFlat = sb(Color("f8d9cf"), 28, 4, false)
+	cst.set_content_margin_all(14)
+	card.add_theme_stylebox_override("panel", cst)
+	card.custom_minimum_size = Vector2(330, 0)
+	hb.add_child(card)
+	var tr := TextureRect.new()
+	var ak := "kacau_" + id
+	tr.texture = Npc.art_tex(ak, "bekerja") if Npc.ART.has(ak) else _portrait("", id)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	card.add_child(tr)
+	var bang := lbl("!", 46, Color.WHITE)
+	bang.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bang.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	bang.add_theme_stylebox_override("normal", sb(D.C_RED, 30, 4, false))
+	bang.custom_minimum_size = Vector2(60, 60)
+	bang.size_flags_horizontal = Control.SIZE_SHRINK_END
+	bang.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	card.add_child(bang)
+	# kanan: label, nama, deskripsi, siapa yang bisa menangani, tombol
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 14)
+	hb.add_child(vb)
+	var tag := lbl("  PENGACAU BARU  ", 22, Color.WHITE)
+	tag.add_theme_stylebox_override("normal", sb(D.C_RED, 18, 0, false))
+	tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	vb.add_child(tag)
+	vb.add_child(lbl(kd.name, 56, Color("a0522d")))
+	var m := lbl(kd.desc, 28, D.C_TEXT, true)
+	m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(m)
+	var sep := ColorRect.new()
+	sep.color = Color(D.C_LINE, 0.25)
+	sep.custom_minimum_size = Vector2(0, 3)
+	vb.add_child(sep)
+	vb.add_child(lbl("Cara menangani", 26, Color("a0522d")))
+	var how := lbl("Ketuk tanda ! di atas kepalanya untuk menangani sendiri, atau rekrut:", 24, D.C_TEXT, true)
+	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(how)
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 10)
+	chips.add_theme_constant_override("v_separation", 8)
+	vb.add_child(chips)
+	for r in roles:
+		var chip := PanelContainer.new()
+		var chs: StyleBoxFlat = sb(D.C_CREAM2, 22, 3, false)
+		chs.set_content_margin_all(6)
+		chs.content_margin_right = 14
+		chip.add_theme_stylebox_override("panel", chs)
+		var ch := HBoxContainer.new()
+		ch.add_theme_constant_override("separation", 6)
+		chip.add_child(ch)
+		var ft := TextureRect.new()
+		ft.texture = _portrait(r)
+		ft.custom_minimum_size = Vector2(40, 52)
+		ft.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ft.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ch.add_child(ft)
+		var cl := lbl(D.CREW[r].name, 22)
+		cl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		ch.add_child(cl)
+		chips.add_child(chip)
+	var was_paused: bool = g.paused
+	g.paused = true
+	var ok := btn("Siap!", D.C_GREEN, func():
+		g.paused = was_paused
+		dim.queue_free())
+	ok.custom_minimum_size = Vector2(220, 74)
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_END
+	vb.add_child(ok)

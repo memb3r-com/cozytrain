@@ -236,6 +236,13 @@ func _ready() -> void:
 		someone_say_test()
 	if _args.has("propdbg"):
 		for pr in props: print("PROP ", pr.kind, " ", pr.position)
+	if _args.has("introtest"):
+		await get_tree().create_timer(3.0).timeout
+		ui.kacau_intro(str(_args.introtest))
+		await get_tree().create_timer(0.5).timeout
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/intro.png")
+		get_tree().quit()
 	if _args.has("icontest"):
 		await get_tree().create_timer(float(_args.icontest)).timeout
 		auto_zoom = false
