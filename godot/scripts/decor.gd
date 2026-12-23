@@ -314,7 +314,7 @@ static func cozy(w: Dictionary) -> int:
 const ORDER := {"wall": 0, "sill": 1, "ceil": 2, "rug": 3, "back": 4, "table": 6, "pillow": 7, "floor": 8}
 
 
-## Gambar semua dekorasi gerbong ke-i. part "back" = di belakang orang; "konter" = item lantai di depan bar Gerbong Makan.
+## Gambar semua dekorasi gerbong ke-i. part "back" = di belakang orang; "konter" = item lantai di depan konter dapur.
 static func draw(c: CanvasItem, i: int, k: String, part: String) -> void:
 	var d := of(Train.ws[i - 1])
 	var s := Train.art_scale(i, k)
@@ -324,7 +324,7 @@ static func draw(c: CanvasItem, i: int, k: String, part: String) -> void:
 	var floor_items := []
 	if part == "konter":
 		for it in d.items:
-			if ITEMS.has(it[0]) and ITEMS[it[0]].zone in ["floor", "pillow", "table"] and _over_bar(it): floor_items.append(it)
+			if ITEMS.has(it[0]) and ITEMS[it[0]].zone in ["floor", "pillow", "table"] and _over_bar(k, it): floor_items.append(it)
 		floor_items.sort_custom(func(p, q): return float(p[2]) < float(q[2]))
 		for it in floor_items: _put(c, at, it, o, s)
 		return
@@ -362,13 +362,17 @@ static func draw(c: CanvasItem, i: int, k: String, part: String) -> void:
 		if not ITEMS.has(it[0]): continue
 		var zz: String = ITEMS[it[0]].zone
 		if zz in ["table", "pillow"]: _put(c, at, it, o, s)
-		elif zz == "floor" and not (k == "makan" and _over_bar(it)): floor_items.append(it)
+		elif zz == "floor" and not _over_bar(k, it): floor_items.append(it)
 	floor_items.sort_custom(func(p, q): return float(p[2]) < float(q[2]))
 	for it in floor_items: _put(c, at, it, o, s)
 
 
-static func _over_bar(it: Array) -> bool:
-	return float(it[1]) < 410.0
+## Item di depan konter dapur (px gambar)?
+static func _over_bar(k: String, it: Array) -> bool:
+	var x := float(it[1])
+	if k == "makan": return x < 410.0
+	if k == "restorasi": return x < 785.0 or (x > 835.0 and x < 1115.0)
+	return false
 
 
 static func _put(c: CanvasItem, at: Texture2D, it: Array, o: Vector2, s: float) -> void:

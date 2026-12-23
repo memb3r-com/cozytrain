@@ -181,7 +181,225 @@ func btn(t: String, c: Color, cb: Callable, disabled := false, size := 28) -> Bu
 	return b
 
 
+func _bar(h: float, col := Color("e0614a")) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.custom_minimum_size = Vector2(0, h)
+	b.show_percentage = false
+	var bg := sb(Color("e8dcc6"), 8, 2, false)
+	bg.content_margin_top = 0
+	bg.content_margin_bottom = 0
+	b.add_theme_stylebox_override("background", bg)
+	b.add_theme_stylebox_override("fill", sb(col, 8, 0, false))
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+
 # ---------------------------------------------------------------- HUD atas
+var mis_btn: Button
+var mis_icon: TextureRect
+var mis_lbl: Label
+var mis_num: Label
+var mis_bar: ProgressBar
+var _mis_key := ""
+
+
+## Pil misi di kiri atas: kemajuan misi, atau XP yang masih kurang kalau misinya sudah selesai.
+func _refresh_mission() -> void:
+	var L: Dictionary = g.level_def()
+	var need := D.xp_need(int(g.S.lv))
+	var done: bool = g.mission_done()
+	mis_btn.visible = not L.is_empty()
+	if L.is_empty(): return
+	var c := int(g.mis().c)
+	var k := "%d|%d|%s|%d" % [int(g.S.lv), c, done, int(g.S.xp) if done else 0]
+	if k == _mis_key: return
+	var up := _mis_key != "" and _mis_key.begins_with("%d|" % int(g.S.lv)) and not done
+	_mis_key = k
+	mis_icon.texture = Spr.icon(L.icon if not done else "star", 112)
+	if done:
+		var pc := int(clampf(100.0 * float(g.S.xp) / need, 0, 100))
+		mis_lbl.text = "Misi selesai! Kumpulkan XP" if pc < 100 else "Naik level di stasiun berikutnya"
+		mis_num.text = "%d%%" % pc if pc < 100 else ""
+		mis_bar.max_value = need
+		mis_bar.value = float(g.S.xp)
+	else:
+		mis_lbl.text = L.hud
+		mis_num.text = "%d/%d" % [c, int(L.n)]
+		mis_bar.max_value = int(L.n)
+		mis_bar.value = c
+	if up:
+		mis_icon.pivot_offset = mis_icon.size / 2
+		var tw := create_tween()
+		tw.tween_property(mis_icon, "scale", Vector2.ONE * 1.25, 0.12)
+		tw.tween_property(mis_icon, "scale", Vector2.ONE, 0.2)
+
+
+# ---------------------------------------------------------------- antrean popup: satu per satu, tidak menumpuk
+var _pop_open := false
+var _pop_q: Array = []
+
+
+## true kalau popup lain masih terbuka (popup ini masuk antrean dulu).
+func _pop_wait(again: Callable) -> bool:
+	if _pop_open:
+		_pop_q.append(again)
+		return true
+	_pop_open = true
+	return false
+
+
+func _pop_done() -> void:
+	_pop_open = false
+	if not _pop_q.is_empty(): (_pop_q.pop_front() as Callable).call()
+
+
+## Kerangka popup bergambar: kiri kartu gambar, kanan isi. Mengembalikan {dim, card, vb, was}.
+func _pop_frame(bg: Color, half := Vector2(600, 320)) -> Dictionary:
+	var dim := ColorRect.new()
+	dim.color = Color(0.15, 0.1, 0.06, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(dim)
+	_full(dim)
+	var pn := PanelContainer.new()
+	var pst: StyleBoxFlat = sb(D.C_CREAM, 34, 6)
+	pst.set_content_margin_all(30)
+	pn.add_theme_stylebox_override("panel", pst)
+	pn.set_anchors_preset(Control.PRESET_CENTER)
+	pn.offset_left = -half.x
+	pn.offset_right = half.x
+	pn.offset_top = -half.y
+	pn.offset_bottom = half.y
+	dim.add_child(pn)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 34)
+	pn.add_child(hb)
+	var card := PanelContainer.new()
+	var cst: StyleBoxFlat = sb(bg, 28, 4, false)
+	cst.set_content_margin_all(16)
+	card.add_theme_stylebox_override("panel", cst)
+	card.custom_minimum_size = Vector2(330, 0)
+	hb.add_child(card)
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 12)
+	hb.add_child(vb)
+	var was: bool = g.paused
+	g.paused = true
+	return {"dim": dim, "card": card, "vb": vb, "was": was}
+
+
+func _tag(t: String, col: Color) -> Label:
+	var tag := lbl("  %s  " % t, 22, Color.WHITE)
+	tag.add_theme_stylebox_override("normal", sb(col, 18, 0, false))
+	tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	return tag
+
+
+func _crew_card(card: PanelContainer, role: String, note: String) -> void:
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 6)
+	card.add_child(cv)
+	var tr := TextureRect.new()
+	tr.texture = _portrait("pemain" if role == "pramugari" else role)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	cv.add_child(tr)
+	for x in [[D.CREW[role].name, 30, D.C_TEXT, false], [note, 22, Color("7a6050"), true]]:
+		var l := lbl(x[0], x[1], x[2], x[3])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 290
+		cv.add_child(l)
+
+
+## Awal level: masalah baru, kru yang datang, dan misinya. info = dibuka lagi dari pil misi.
+func level_popup(lv: int, info := false) -> void:
+	if not D.LEVELS.has(lv) or _pop_wait(level_popup.bind(lv, info)): return
+	var L: Dictionary = D.LEVELS[lv]
+	var f := _pop_frame(Color("dcebd3"))
+	var here: bool = L.get("start", false) or g.mission_done()
+	_crew_card(f.card, L.crew, ("Itu kamu!" if g.prole() == L.crew else "Bergabung di kereta") if here else "Bergabung setelah misi selesai")
+	var vb: VBoxContainer = f.vb
+	vb.add_child(_tag("LEVEL %d" % lv, Color("5f9a5b")))
+	vb.add_child(lbl(L.title, 54, Color("a0522d")))
+	for t in L.news:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		var dot := Panel.new()
+		dot.add_theme_stylebox_override("panel", sb(D.C_YELLOW, 9, 3, false))
+		dot.custom_minimum_size = Vector2(18, 18)
+		dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(dot)
+		var tl := lbl(t, 27, D.C_TEXT, true)
+		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(tl)
+		vb.add_child(row)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 4
+	vb.add_child(gap)
+	# kotak misi
+	var mp := PanelContainer.new()
+	var ms: StyleBoxFlat = sb(Color("fff0c8"), 22, 3, false)
+	ms.set_content_margin_all(12)
+	mp.add_theme_stylebox_override("panel", ms)
+	vb.add_child(mp)
+	var mh := HBoxContainer.new()
+	mh.add_theme_constant_override("separation", 16)
+	mp.add_child(mh)
+	mh.add_child(icon_rect(L.icon, 72))
+	var mv := VBoxContainer.new()
+	mv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mv.alignment = BoxContainer.ALIGNMENT_CENTER
+	mv.add_theme_constant_override("separation", 0)
+	mh.add_child(mv)
+	mv.add_child(lbl("Misi", 22, Color("a0522d")))
+	var mt := lbl(L.task + ("" if int(L.n) == 1 else "  ·  %d/%d" % [int(g.mis().c), int(L.n)]), 28)
+	mt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mv.add_child(mt)
+	_pop_ok(f, "Oke" if info else "Mulai!")
+
+
+## Misi selesai: kru level ini bergabung + bonus uang.
+func mission_popup(lv: int, joined: bool, bonus: float) -> void:
+	if _pop_wait(mission_popup.bind(lv, joined, bonus)): return
+	var L: Dictionary = D.LEVELS[lv]
+	var cd: Dictionary = D.CREW[L.crew]
+	var f := _pop_frame(Color("ffe6a8"), Vector2(560, 270))
+	_crew_card(f.card, L.crew, "Siap bekerja!" if joined else "Kerja bagus!")
+	var vb: VBoxContainer = f.vb
+	vb.add_child(_tag("MISI SELESAI", Color("d98a2b")))
+	var t := lbl("%s bergabung!" % cd.name if joined else L.task, 46, Color("a0522d"))
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb.add_child(t)
+	if joined:
+		var m := lbl(cd.desc + " Perannya juga bisa kamu mainkan (Pengaturan).", 26, D.C_TEXT, true)
+		m.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		vb.add_child(m)
+	var bh := HBoxContainer.new()
+	bh.add_theme_constant_override("separation", 10)
+	bh.add_child(icon_rect("coin", 48))
+	bh.add_child(lbl("+" + D.rp(bonus), 34))
+	vb.add_child(bh)
+	if int(g.S.xp) < D.xp_need(int(g.S.lv)):
+		vb.add_child(lbl("Penuhi XP untuk naik ke Level %d" % (lv + 1), 24, Color("7a6050"), true))
+	_pop_ok(f, "Lanjut")
+
+
+func _pop_ok(f: Dictionary, t: String) -> void:
+	var ok := btn(t, D.C_GREEN, func():
+		g.paused = f.was
+		f.dim.queue_free()
+		_pop_done())
+	ok.custom_minimum_size = Vector2(220, 74)
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_END
+	f.vb.add_child(ok)
+
+
+# ---------------------------------------------------------------- isi HUD atas
 func _sep() -> Control:
 	var c := ColorRect.new()
 	c.color = Color("d9c4a4")
@@ -208,17 +426,48 @@ func _build_top() -> void:
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lb_lv = lbl("Lv. 1", 34)
 	vb.add_child(lb_lv)
-	bar_xp = ProgressBar.new()
-	bar_xp.custom_minimum_size = Vector2(160, 14)
-	bar_xp.show_percentage = false
-	var bg := sb(Color("e8dcc6"), 8, 2, false)
-	bg.content_margin_top = 0
-	bg.content_margin_bottom = 0
-	bar_xp.add_theme_stylebox_override("background", bg)
-	bar_xp.add_theme_stylebox_override("fill", sb(Color("e0614a"), 8, 0, false))
-	bar_xp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar_xp = _bar(14)
+	bar_xp.custom_minimum_size.x = 160
 	vb.add_child(bar_xp)
 	hb.add_child(vb)
+	# di bawahnya: misi level ini (ketuk untuk melihat penjelasannya)
+	mis_btn = Button.new()
+	mis_btn.position = Vector2(24, 128)
+	mis_btn.custom_minimum_size = Vector2(430, 92)
+	mis_btn.focus_mode = Control.FOCUS_NONE
+	for st in ["normal", "hover", "pressed", "focus"]:
+		mis_btn.add_theme_stylebox_override(st, sb(Color("fff6df") if st != "pressed" else Color("f3e3bd"), 24, 4))
+	mis_btn.pressed.connect(func(): level_popup(int(g.S.lv), true))
+	root.add_child(mis_btn)
+	var mhb := HBoxContainer.new()
+	mhb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mhb.offset_left = 16
+	mhb.offset_right = -20
+	mhb.offset_top = 8
+	mhb.offset_bottom = -10
+	mhb.add_theme_constant_override("separation", 12)
+	mhb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mis_btn.add_child(mhb)
+	mis_icon = icon_rect("star", 56)
+	mhb.add_child(mis_icon)
+	var mvb := VBoxContainer.new()
+	mvb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mvb.alignment = BoxContainer.ALIGNMENT_CENTER
+	mvb.add_theme_constant_override("separation", 6)
+	mvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mhb.add_child(mvb)
+	var mtop := HBoxContainer.new()
+	mtop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mvb.add_child(mtop)
+	mis_lbl = lbl("", 24, D.C_TEXT, true)
+	mis_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mis_lbl.clip_text = true
+	mis_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	mtop.add_child(mis_lbl)
+	mis_num = lbl("", 26, Color("a0522d"))
+	mtop.add_child(mis_num)
+	mis_bar = _bar(14)
+	mvb.add_child(mis_bar)
 	# tengah: jam + rute, lalu dua baris pesan
 	var mid := VBoxContainer.new()
 	mid.anchor_left = 0.5
@@ -507,7 +756,7 @@ func open_tray() -> void:
 		cn.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cv.add_child(cn)
 	if not any:
-		var e := lbl("Troli kosong. Isi dulu di konter Gerbong Makan (tombol aksi \"Isi keranjang\").", 28, Color("7a6050"), true)
+		var e := lbl("Troli kosong. Isi dulu di Gerbong Restorasi (tombol aksi \"Isi keranjang\").", 28, Color("7a6050"), true)
 		row.add_child(e)
 
 
@@ -567,13 +816,13 @@ func refresh_action() -> void:
 	act_icon.visible = ic != null
 	act_lbl.text = h
 	act_lbl.add_theme_font_size_override("font_size", 28 if ic == null and h.length() < 12 else (22 if h.length() < 16 else 19))
-	act_btn.disabled = h == "Bekerja..." or h == "Isi di Gerbong Makan"
+	act_btn.disabled = h == "Bekerja..." or h == "Isi di Restorasi"
 	if punch_btn:
 		punch_btn.text = "Lempar" if g.held_prop else "Pukul"
 		punch_btn.visible = g.held_prop != null or g.someone_near(g.player, 230.0)
 		if kick_btn: kick_btn.visible = g.someone_near(g.player, 260.0)
 	if menu_btn:
-		menu_btn.visible = g.is_server(g.player)
+		menu_btn.visible = g.is_server(g.player) and g.supply_wagon() > 0
 		var tr = g.trolley_of(g.player)
 		if tr != null and not g.carrying(g.player):
 			menu_btn.text = "Ambil troli"
@@ -638,13 +887,15 @@ func _process(dt: float) -> void:
 	lb_lv.text = "Lv. %d" % int(S.lv)
 	bar_xp.max_value = D.xp_need(int(S.lv))
 	bar_xp.value = float(S.xp)
+	_refresh_mission()
+	nav.clean.visible = int(S.lv) >= D.LV_TRASH
 	var m := int(S.min)
 	lb_time.text = "%02d:%02d - %s" % [m / 60, m % 60, g.route().name]
 	ic_time.texture = Spr.icon("sun" if g.night < 0.5 else "moon", 92)
 	if S.phase == "stop":
 		lb_status.text = "Berhenti di %s · berangkat %d mnt · %d menunggu" % [g.station_name(), maxi(0, int(ceil(D.STOP_MIN - float(S.pt)))), g.waiting.size()]
 	else:
-		lb_status.text = "Menuju %s · %d mnt · Target %s / %s" % [g.station_name(1), maxi(0, int(ceil(g.leg_len() - float(S.pt)))), D.short(float(S.get("leg_earn", 0.0))), D.short(g.trip_target())]
+		lb_status.text = ("Menuju %s · %d mnt" if int(S.lv) < D.LV_FOOD else "Menuju %s · %d mnt · Target %s / %s") % ([g.station_name(1), maxi(0, int(ceil(g.leg_len() - float(S.pt))))] if int(S.lv) < D.LV_FOOD else [g.station_name(1), maxi(0, int(ceil(g.leg_len() - float(S.pt)))), D.short(float(S.get("leg_earn", 0.0))), D.short(g.trip_target())])
 	lb_money.text = D.short(float(S.money)) if absf(float(S.money)) >= 1e6 else D.rp(float(S.money)).replace("Rp ", "")
 	lb_money.add_theme_color_override("font_color", D.C_RED if float(S.money) < 0 else D.C_TEXT)
 	lb_dia.text = str(int(S.dia))
@@ -685,6 +936,9 @@ func _route_strip() -> void:
 
 func set_banner(t: String) -> void:
 	lb_banner.text = t
+	# teks panjang diperkecil supaya tidak menabrak misi (kiri) & rute (kanan)
+	var tw: float = g.font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+	lb_banner.add_theme_font_size_override("font_size", clampi(int(28.0 * 740.0 / maxf(tw, 1.0)), 18, 28))
 	_banner_t = 5.0
 	pill_banner.modulate.a = 1
 
@@ -889,7 +1143,7 @@ func _sheet_crew(title: Label, info: Label, tabs: HBoxContainer, list: VBoxConta
 		for role in D.CREW_ORDER:
 			var cd: Dictionary = D.CREW[role]
 			var have: int = g.crew_count(role)
-			var locked := int(g.S.lv) < int(cd.lv)
+			var locked: bool = not g.role_open(role)
 			var right := []
 			right.append(lbl(("Kamu + %d / %d" if role in D.HOSTS and g.prole() == role else "%d / %d") % [have, g.crew_max(role)], 28))
 			if role == "masinis":
@@ -903,7 +1157,7 @@ func _sheet_crew(title: Label, info: Label, tabs: HBoxContainer, list: VBoxConta
 						toast("Perjalanan lebih cepat!")
 					_reopen(), int(g.S.masinis_lv) >= 5))
 			elif locked:
-				right.append(lbl("Terbuka Lv. %d" % cd.lv, 24, D.C_RED))
+				right.append(lbl(_role_lock(role), 24, D.C_RED))
 			else:
 				right.append(btn("Rekrut %s" % D.short(cd.cost), D.C_GREEN, func():
 					g.hire(role)
@@ -1030,7 +1284,10 @@ func _sheet_wagons(title: Label, info: Label, list: VBoxContainer) -> void:
 			desc = wd.desc
 		_buy_row(list, it.name, desc, type, tier, need)
 	_section(list, "2. Jenis Gerbong Berdasarkan Fungsi")
-	for type in D.WAGON_ORDER:
+	var wo := D.WAGON_ORDER.duplicate()
+	var ix := D.WAGON_ORDER
+	wo.sort_custom(func(a, b): return int(D.WAGONS[a].lv) * 100 + ix.find(a) < int(D.WAGONS[b].lv) * 100 + ix.find(b))
+	for type in wo:
 		var wd2: Dictionary = D.WAGONS[type]
 		var desc2: String = wd2.desc
 		if int(wd2.get("income", 0)) > 0:
@@ -1102,12 +1359,15 @@ func _sheet_settings(title: Label, info: Label, list: VBoxContainer) -> void:
 func _sheet_troli(title: Label, info: Label, list: VBoxContainer) -> void:
 	title.text = "Menu Troli"
 	info.text = "Isi %d / %d   " % [g.loadout_total(), D.TROLLEY_CAP]
-	var tip := lbl("Pilih makanan & minuman yang dibawa troli. Isi troli diambil di Gerbong Makan (tombol aksi \"Isi keranjang\"), lalu antar ke penumpang. Pesanan yang tidak ada di troli harus diambil lagi.", 24, Color("7a6050"), true)
+	var tip := lbl("Pilih makanan & minuman yang dibawa troli. Isi troli diambil di Gerbong Restorasi (tombol aksi \"Isi keranjang\"), lalu antar ke penumpang. Pesanan yang tidak ada di troli harus diambil lagi.", 24, Color("7a6050"), true)
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	tip.custom_minimum_size.x = 400
 	list.add_child(tip)
 	var groups := [["minum", "Minuman"], ["camilan", "Camilan"], ["makan", "Makanan Berat"]]
 	for gr in groups:
+		if not g.item_open("nasi" if gr[0] == "makan" else "kopi"):
+			list.add_child(lbl("%s  ·  terbuka Lv. %d" % [gr[1], D.LV_FOOD if gr[0] == "makan" else D.LV_DRINK], 28, Color("a9917c")))
+			continue
 		list.add_child(lbl(gr[1], 32))
 		var grid := GridContainer.new()
 		grid.columns = 3
@@ -1149,6 +1409,11 @@ func _sheet_troli(title: Label, info: Label, list: VBoxContainer) -> void:
 				_reopen(), g.loadout_total() >= D.TROLLEY_CAP, 28))
 
 
+func _role_lock(role: String) -> String:
+	var need := int(D.CREW[role].lv)
+	return "Terbuka Lv. %d" % need if int(g.S.lv) < need else "Selesaikan misi Lv. %d" % need
+
+
 func _sheet_role(title: Label, info: Label, list: VBoxContainer) -> void:
 	title.text = "Pilih Peranmu"
 	info.text = ""
@@ -1166,8 +1431,11 @@ func _sheet_role(title: Label, info: Label, list: VBoxContainer) -> void:
 		elif "kacau_tiket" in cd.cat: jobs.append("menangkap penumpang gelap & pemalsu tiket")
 		elif "kacau_bagasi" in cd.cat: jobs.append("menangkap pencuri bagasi & penyelundup")
 		if r in D.HOSTS: jobs = D.HOST_TASKS.map(func(t2): return t2.to_lower())
-		if g.STATION_CREW.has(r): jobs = ["membuat " + ", ".join(g.STATION_CREW[r].map(func(i): return D.ITEMS[i].name.to_lower())) + " di gerbong makan/restorasi"]
+		if g.STATION_CREW.has(r): jobs = ["membuat " + ", ".join(g.STATION_CREW[r].map(func(i): return D.ITEMS[i].name.to_lower())) + " di Gerbong Restorasi"]
 		var desc: String = cd.desc + "\nJob desk: " + ", ".join(jobs)
+		if not g.role_open(r):
+			_row(list, _portrait(r), cd.name, cd.desc, [lbl(_role_lock(r), 24, D.C_RED)], true)
+			continue
 		var right := [btn("Dipakai" if cur else "Pilih", D.C_YELLOW if cur else D.C_GREEN, func():
 			g.set_player_role(r)
 			close_sheet(), cur)]
@@ -1176,6 +1444,7 @@ func _sheet_role(title: Label, info: Label, list: VBoxContainer) -> void:
 
 # ---------------------------------------------------------------- popup
 func popup(t: String, msg: String, ok_text := "Oke", ok_cb := Callable(), tex: Texture2D = null) -> void:
+	if _pop_wait(popup.bind(t, msg, ok_text, ok_cb, tex)): return
 	var dim := ColorRect.new()
 	dim.color = Color(0.15, 0.1, 0.06, 0.55)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1226,14 +1495,17 @@ func popup(t: String, msg: String, ok_text := "Oke", ok_cb := Callable(), tex: T
 	bh.add_child(btn(ok_text, D.C_GREEN, func():
 		g.paused = was_paused
 		dim.queue_free()
-		if ok_cb.is_valid(): ok_cb.call()))
+		if ok_cb.is_valid(): ok_cb.call()
+		_pop_done()))
 	if ok_cb.is_valid():
 		bh.add_child(btn("Batal", D.C_CREAM2, func():
 			g.paused = was_paused
-			dim.queue_free()))
+			dim.queue_free()
+			_pop_done()))
 
 
 func kacau_intro(id: String) -> void:
+	if _pop_wait(kacau_intro.bind(id)): return
 	var kd: Dictionary = D.KACAU[id]
 	var roles := []
 	for role in D.CREW_ORDER:
@@ -1303,7 +1575,7 @@ func kacau_intro(id: String) -> void:
 	vb.add_child(sep)
 	vb.add_child(lbl("Cara menangani", 26, Color("a0522d")))
 	if kd.has("fix"): roles.append(kd.fix)
-	var how := lbl("Ketuk tanda ! di atas kepalanya untuk menangkapnya sendiri, atau rekrut:", 24, D.C_TEXT, true)
+	var how := lbl("Ketuk tanda ! di atas kepalanya untuk menangkapnya sendiri. Kru yang bisa membantu:", 24, D.C_TEXT, true)
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(how)
 	var chips := HFlowContainer.new()
@@ -1337,7 +1609,8 @@ func kacau_intro(id: String) -> void:
 	g.paused = true
 	var ok := btn("Siap!", D.C_GREEN, func():
 		g.paused = was_paused
-		dim.queue_free())
+		dim.queue_free()
+		_pop_done())
 	ok.custom_minimum_size = Vector2(220, 74)
 	ok.size_flags_horizontal = Control.SIZE_SHRINK_END
 	vb.add_child(ok)

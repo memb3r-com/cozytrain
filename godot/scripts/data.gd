@@ -53,10 +53,10 @@ const ROUTES := [
 ## seats: jumlah kursi, fare: tarif per ruas, comfort: bonus mood, mess: peluang buang sampah
 const TIERS := {
 	"eko": {"name": "Ekonomi", "seats": 12, "fare": 8000, "comfort": 0, "mess": 1.0, "up": 0, "lv": 1, "col": "c98f5e", "seat": "9b8573"},
-	"ekoprem": {"name": "Ekonomi Premium", "seats": 12, "fare": 12000, "comfort": 5, "mess": 0.85, "up": 150000, "lv": 2, "col": "c98f5e", "seat": "7f8f7a"},
-	"bisnis": {"name": "Bisnis", "seats": 10, "fare": 22000, "comfort": 10, "mess": 0.7, "up": 450000, "lv": 4, "col": "b9835a", "seat": "c96a5a"},
-	"eksekutif": {"name": "Eksekutif", "seats": 8, "fare": 38000, "comfort": 16, "mess": 0.55, "up": 1100000, "lv": 7, "col": "a87550", "seat": "8a5a9e"},
-	"luxury": {"name": "Luxury", "seats": 6, "fare": 80000, "comfort": 25, "mess": 0.4, "up": 2800000, "lv": 11, "col": "8f5d3f", "seat": "c9a14a"},
+	"ekoprem": {"name": "Ekonomi Premium", "seats": 12, "fare": 12000, "comfort": 5, "mess": 0.85, "up": 150000, "lv": 4, "col": "c98f5e", "seat": "7f8f7a"},
+	"bisnis": {"name": "Bisnis", "seats": 10, "fare": 22000, "comfort": 10, "mess": 0.7, "up": 450000, "lv": 6, "col": "b9835a", "seat": "c96a5a"},
+	"eksekutif": {"name": "Eksekutif", "seats": 8, "fare": 38000, "comfort": 16, "mess": 0.55, "up": 1100000, "lv": 8, "col": "a87550", "seat": "8a5a9e"},
+	"luxury": {"name": "Luxury", "seats": 6, "fare": 80000, "comfort": 25, "mess": 0.4, "up": 2800000, "lv": 10, "col": "8f5d3f", "seat": "c9a14a"},
 }
 const TIER_ORDER := ["eko", "ekoprem", "bisnis", "eksekutif", "luxury"]
 
@@ -72,33 +72,33 @@ const SPECIAL := {
 ## income: pendapatan tiap tiba di stasiun (gerbong kargo). style: cara menggambar muatan.
 const WAGONS := {
 	"penumpang": {"name": "Gerbong Penumpang", "kind": "seat", "lv": 1, "cost": 250000, "desc": "Kursi penumpang. Upgrade dari Ekonomi sampai Luxury."},
-	"sleeper": {"name": "Sleeper", "kind": "special", "lv": 6, "cost": 1500000, "desc": "Ranjang susun untuk perjalanan malam. Penumpang suka selimut & bantal."},
-	"panoramic": {"name": "Panoramic", "kind": "special", "lv": 8, "cost": 1800000, "dia": 20, "desc": "Atap kaca, pemandangan penuh. Penumpang lebih cepat senang."},
-	"wisata": {"name": "Wisata", "kind": "special", "lv": 5, "cost": 1200000, "desc": "Gerbong rombongan wisata, sering minta foto & kopi."},
-	"makan": {"name": "Gerbong Makan (Dining Car)", "kind": "makan", "lv": 3, "cost": 600000, "desc": "Meja makan. Penumpang datang makan & pesan makanan berat."},
-	"restorasi": {"name": "Gerbong Restorasi", "kind": "restorasi", "lv": 5, "cost": 900000, "desc": "Dapur kereta. Pesanan makanan dimasak lebih cepat, jual camilan +20%."},
-	"bagasi": {"name": "Gerbong Bagasi", "kind": "cargo", "lv": 2, "cost": 300000, "income": 6000, "per_lug": 5000, "style": "bagasi", "col": "c9a074", "desc": "Titipan koper: +Rp 5.000 per penumpang berkoper."},
-	"barang": {"name": "Gerbong Barang", "kind": "cargo", "lv": 2, "cost": 350000, "income": 14000, "style": "box", "col": "b87d52", "desc": "Muatan kardus campuran."},
-	"tangki": {"name": "Gerbong Tangki", "kind": "cargo", "lv": 4, "cost": 520000, "income": 24000, "style": "tank", "col": "8fa7b8", "desc": "Mengangkut minyak & air."},
-	"datar": {"name": "Gerbong Datar (Flat Wagon)", "kind": "cargo", "lv": 3, "cost": 420000, "income": 18000, "style": "flat", "col": "9c7a5a", "desc": "Muatan besar tanpa dinding."},
-	"tertutup": {"name": "Gerbong Tertutup (Box Wagon)", "kind": "cargo", "lv": 3, "cost": 450000, "income": 19000, "style": "boxwagon", "col": "a5603f", "desc": "Barang kering & paket."},
-	"terbuka": {"name": "Gerbong Terbuka (Open Wagon)", "kind": "cargo", "lv": 4, "cost": 470000, "income": 20000, "style": "open", "col": "7d8a5a", "desc": "Muatan curah tanpa atap."},
-	"pendingin": {"name": "Gerbong Pendingin (Refrigerator)", "kind": "cargo", "lv": 6, "cost": 700000, "income": 30000, "style": "reefer", "col": "dfeef5", "desc": "Sayur, buah & es krim. Bahan makanan lebih murah (+10% untung makanan)."},
-	"petikemas": {"name": "Gerbong Peti Kemas (Container)", "kind": "cargo", "lv": 7, "cost": 850000, "income": 36000, "style": "container", "col": "e07a4a", "desc": "Peti kemas antarpelabuhan."},
-	"kendaraan": {"name": "Gerbong Pengangkut Kendaraan", "kind": "cargo", "lv": 8, "cost": 950000, "income": 40000, "style": "car", "col": "8a9aa8", "desc": "Mobil & motor penumpang ikut naik kereta."},
-	"pos": {"name": "Gerbong Pos", "kind": "cargo", "lv": 3, "cost": 380000, "income": 16000, "style": "mail", "col": "e3b04a", "desc": "Surat & paket pos. Kadang ada surat terima kasih (+XP)."},
-	"pembangkit": {"name": "Gerbong Pembangkit (Power Car)", "kind": "cargo", "lv": 5, "cost": 800000, "income": 0, "style": "power", "col": "7a8f9a", "desc": "Listrik ekstra: +2 slot gerbong & lampu malam lebih nyaman.", "max": 1},
-	"inspeksi": {"name": "Gerbong Inspeksi", "kind": "cargo", "lv": 9, "cost": 900000, "income": 8000, "style": "inspect", "col": "f0c24a", "desc": "Sabotase & kerusakan jauh lebih jarang.", "max": 1},
-	"perawatan": {"name": "Gerbong Perawatan Rel", "kind": "cargo", "lv": 10, "cost": 1000000, "income": 8000, "style": "track", "col": "e8963c", "desc": "Rel mulus: perjalanan 15% lebih cepat.", "max": 1},
-	"derek": {"name": "Gerbong Derek (Crane)", "kind": "cargo", "lv": 11, "cost": 1300000, "income": 12000, "style": "crane", "col": "f2c14e", "desc": "Kerusakan diperbaiki 2x lebih cepat.", "max": 1},
-	"penolong": {"name": "Gerbong Penolong", "kind": "cargo", "lv": 9, "cost": 950000, "income": 6000, "style": "rescue", "col": "f2f2ee", "desc": "Penumpang sakit cepat pulih, mood tidak turun drastis.", "max": 1},
-	"ternak": {"name": "Gerbong Ternak", "kind": "cargo", "lv": 6, "cost": 600000, "income": 26000, "style": "livestock", "col": "b59a6a", "desc": "Sapi & kambing ke pasar. Agak bau (sampah +)."},
-	"kayu": {"name": "Gerbong Pengangkut Kayu", "kind": "cargo", "lv": 5, "cost": 560000, "income": 23000, "style": "wood", "col": "8a5a3a", "desc": "Gelondongan kayu dari hutan."},
-	"batubara": {"name": "Gerbong Pengangkut Batu Bara", "kind": "cargo", "lv": 7, "cost": 780000, "income": 33000, "style": "coal", "col": "5b5b60", "desc": "Batu bara untuk pembangkit kota."},
-	"semen": {"name": "Gerbong Pengangkut Semen", "kind": "cargo", "lv": 8, "cost": 820000, "income": 34000, "style": "cement", "col": "b8b8b0", "desc": "Semen untuk proyek jembatan."},
-	"mineral": {"name": "Gerbong Pengangkut Mineral", "kind": "cargo", "lv": 10, "cost": 1100000, "income": 45000, "style": "mineral", "col": "9a7ab0", "desc": "Bijih mineral berkilau."},
-	"kimia": {"name": "Gerbong Pengangkut Bahan Kimia", "kind": "cargo", "lv": 12, "cost": 1400000, "income": 55000, "style": "chem", "col": "9fd08a", "desc": "Bahan kimia: untung besar, tapi pelaku sabotase suka mengincar."},
-	"militer": {"name": "Gerbong Khusus Militer", "kind": "cargo", "lv": 15, "cost": 2500000, "dia": 30, "income": 90000, "style": "military", "col": "6f7f4f", "desc": "Muatan rahasia negara. Ikut menambah keamanan kereta.", "max": 1},
+	"sleeper": {"name": "Sleeper", "kind": "special", "lv": 10, "cost": 1500000, "desc": "Ranjang susun untuk perjalanan malam. Penumpang suka selimut & bantal."},
+	"panoramic": {"name": "Panoramic", "kind": "special", "lv": 12, "cost": 1800000, "dia": 20, "desc": "Atap kaca, pemandangan penuh. Penumpang lebih cepat senang."},
+	"wisata": {"name": "Wisata", "kind": "special", "lv": 11, "cost": 1200000, "desc": "Gerbong rombongan wisata, sering minta foto & kopi."},
+	"makan": {"name": "Gerbong Makan (Dining Car)", "kind": "makan", "lv": 10, "cost": 600000, "desc": "Gerbong bermeja makan dengan bar kopi sendiri."},
+	"restorasi": {"name": "Gerbong Restorasi", "kind": "restorasi", "lv": 3, "cost": 900000, "desc": "Dapur kereta: tempat chef & barista bekerja dan troli diisi. Selalu di tengah rangkaian."},
+	"bagasi": {"name": "Gerbong Bagasi", "kind": "cargo", "lv": 5, "cost": 300000, "income": 6000, "per_lug": 5000, "style": "bagasi", "col": "c9a074", "desc": "Titipan koper: +Rp 5.000 per penumpang berkoper."},
+	"barang": {"name": "Gerbong Barang", "kind": "cargo", "lv": 10, "cost": 350000, "income": 14000, "style": "box", "col": "b87d52", "desc": "Muatan kardus campuran."},
+	"tangki": {"name": "Gerbong Tangki", "kind": "cargo", "lv": 12, "cost": 520000, "income": 24000, "style": "tank", "col": "8fa7b8", "desc": "Mengangkut minyak & air."},
+	"datar": {"name": "Gerbong Datar (Flat Wagon)", "kind": "cargo", "lv": 10, "cost": 420000, "income": 18000, "style": "flat", "col": "9c7a5a", "desc": "Muatan besar tanpa dinding."},
+	"tertutup": {"name": "Gerbong Tertutup (Box Wagon)", "kind": "cargo", "lv": 11, "cost": 450000, "income": 19000, "style": "boxwagon", "col": "a5603f", "desc": "Barang kering & paket."},
+	"terbuka": {"name": "Gerbong Terbuka (Open Wagon)", "kind": "cargo", "lv": 11, "cost": 470000, "income": 20000, "style": "open", "col": "7d8a5a", "desc": "Muatan curah tanpa atap."},
+	"pendingin": {"name": "Gerbong Pendingin (Refrigerator)", "kind": "cargo", "lv": 13, "cost": 700000, "income": 30000, "style": "reefer", "col": "dfeef5", "desc": "Sayur, buah & es krim. Bahan makanan lebih murah (+10% untung makanan)."},
+	"petikemas": {"name": "Gerbong Peti Kemas (Container)", "kind": "cargo", "lv": 13, "cost": 850000, "income": 36000, "style": "container", "col": "e07a4a", "desc": "Peti kemas antarpelabuhan."},
+	"kendaraan": {"name": "Gerbong Pengangkut Kendaraan", "kind": "cargo", "lv": 14, "cost": 950000, "income": 40000, "style": "car", "col": "8a9aa8", "desc": "Mobil & motor penumpang ikut naik kereta."},
+	"pos": {"name": "Gerbong Pos", "kind": "cargo", "lv": 11, "cost": 380000, "income": 16000, "style": "mail", "col": "e3b04a", "desc": "Surat & paket pos. Kadang ada surat terima kasih (+XP)."},
+	"pembangkit": {"name": "Gerbong Pembangkit (Power Car)", "kind": "cargo", "lv": 9, "cost": 800000, "income": 0, "style": "power", "col": "7a8f9a", "desc": "Listrik ekstra: +2 slot gerbong & lampu malam lebih nyaman.", "max": 1},
+	"inspeksi": {"name": "Gerbong Inspeksi", "kind": "cargo", "lv": 12, "cost": 900000, "income": 8000, "style": "inspect", "col": "f0c24a", "desc": "Sabotase & kerusakan jauh lebih jarang.", "max": 1},
+	"perawatan": {"name": "Gerbong Perawatan Rel", "kind": "cargo", "lv": 13, "cost": 1000000, "income": 8000, "style": "track", "col": "e8963c", "desc": "Rel mulus: perjalanan 15% lebih cepat.", "max": 1},
+	"derek": {"name": "Gerbong Derek (Crane)", "kind": "cargo", "lv": 14, "cost": 1300000, "income": 12000, "style": "crane", "col": "f2c14e", "desc": "Kerusakan diperbaiki 2x lebih cepat.", "max": 1},
+	"penolong": {"name": "Gerbong Penolong", "kind": "cargo", "lv": 12, "cost": 950000, "income": 6000, "style": "rescue", "col": "f2f2ee", "desc": "Penumpang sakit cepat pulih, mood tidak turun drastis.", "max": 1},
+	"ternak": {"name": "Gerbong Ternak", "kind": "cargo", "lv": 12, "cost": 600000, "income": 26000, "style": "livestock", "col": "b59a6a", "desc": "Sapi & kambing ke pasar. Agak bau (sampah +)."},
+	"kayu": {"name": "Gerbong Pengangkut Kayu", "kind": "cargo", "lv": 12, "cost": 560000, "income": 23000, "style": "wood", "col": "8a5a3a", "desc": "Gelondongan kayu dari hutan."},
+	"batubara": {"name": "Gerbong Pengangkut Batu Bara", "kind": "cargo", "lv": 14, "cost": 780000, "income": 33000, "style": "coal", "col": "5b5b60", "desc": "Batu bara untuk pembangkit kota."},
+	"semen": {"name": "Gerbong Pengangkut Semen", "kind": "cargo", "lv": 14, "cost": 820000, "income": 34000, "style": "cement", "col": "b8b8b0", "desc": "Semen untuk proyek jembatan."},
+	"mineral": {"name": "Gerbong Pengangkut Mineral", "kind": "cargo", "lv": 15, "cost": 1100000, "income": 45000, "style": "mineral", "col": "9a7ab0", "desc": "Bijih mineral berkilau."},
+	"kimia": {"name": "Gerbong Pengangkut Bahan Kimia", "kind": "cargo", "lv": 16, "cost": 1400000, "income": 55000, "style": "chem", "col": "9fd08a", "desc": "Bahan kimia: untung besar, tapi pelaku sabotase suka mengincar."},
+	"militer": {"name": "Gerbong Khusus Militer", "kind": "cargo", "lv": 18, "cost": 2500000, "dia": 30, "income": 90000, "style": "military", "col": "6f7f4f", "desc": "Muatan rahasia negara. Ikut menambah keamanan kereta.", "max": 1},
 }
 ## Urutan tampil di menu Gerbong (sesuai daftar desain).
 const WAGON_ORDER := ["penumpang", "makan", "restorasi", "bagasi", "barang", "tangki", "datar", "tertutup", "terbuka",
@@ -117,9 +117,8 @@ const SERVICE_MENU := [
 	{"name": "Kereta Makan (Dining Service)", "w": "makan"},
 ]
 
-## Gerbong Makan selalu tepat di belakang lokomotif
-const START_WAGONS := [{"type": "makan"}, {"type": "penumpang", "tier": "eko"}, {"type": "penumpang", "tier": "eko"}]
-const START_MAX_WAGONS := 3
+const START_WAGONS := [{"type": "penumpang", "tier": "eko"}]
+const START_MAX_WAGONS := 1
 const MAX_WAGONS_CAP := 12
 const START_MONEY := 200000
 const START_DIA := 25
@@ -152,7 +151,7 @@ const ITEMS := {
 	"obat": {"name": "Obat / P3K", "price": 20000, "roles": ["medis"], "dur": 3.5, "need": "sick"},
 	"tiket": {"name": "Tanya tiket", "price": 3000, "roles": ["kondektur", "tiket"], "dur": 1.5},
 }
-## Menu troli: diambil di Gerbong Makan sesuai isi troli yang kamu atur, lalu diantar ke penumpang.
+## Menu troli: diambil di Gerbong Restorasi sesuai isi troli yang kamu atur, lalu diantar ke penumpang.
 const CART_ITEMS := ["teh", "kopi", "air", "tehkotak", "es", "roti", "snack", "gorengan", "miecup", "kue", "nasi", "geprek", "sup", "rendang", "cuanki"]
 const MEALS := ["nasi", "geprek", "sup", "rendang", "cuanki"]
 const TROLLEY_CAP := 9          # 3 rak x 3 tempat
@@ -162,7 +161,7 @@ const SUITCASES := ["koper_besar", "koper_sedang", "koper_kabin", "koper_kain"]
 const SMALL_BAGS := ["ransel_besar", "ransel_harian", "duffel", "tote", "kardus", "belanja", "kanvas"]
 const BAG_H := {"koper_besar": 92.0, "koper_sedang": 82.0, "koper_kabin": 70.0, "koper_kain": 78.0, "ransel_besar": 50.0, "ransel_harian": 44.0, "duffel": 40.0, "tote": 44.0, "kardus": 40.0, "belanja": 42.0, "kanvas": 36.0, "ransel_anak": 38.0, "selempang": 30.0, "pinggang": 20.0}
 ## Job desk pramugari/pramugara (ditampilkan di layar pilih peran)
-const HOST_TASKS := ["Menyapa penumpang yang naik", "Mendorong troli (isi di Gerbong Makan)", "Melayani pesanan makanan & minuman", "Membantu menaikkan koper ke rak", "Menunjukkan kursi penumpang yang bingung", "Darurat: memanggil Petugas Medis / Keamanan"]
+const HOST_TASKS := ["Menyapa penumpang yang naik", "Mendorong troli (isi di Gerbong Restorasi)", "Melayani pesanan makanan & minuman", "Membantu menaikkan koper ke rak", "Menunjukkan kursi penumpang yang bingung", "Darurat: memanggil Petugas Medis / Keamanan"]
 const HOSTS := ["pramugari", "pramugara"]
 ## Obrolan: [kalimat pembuka, balasan]
 const CHAT_PLAYER := [
@@ -187,26 +186,26 @@ const CLEAN_DUR := 1.6
 ## cat: jenis tugas. post: tempat jaga (loco | makan | restorasi | any). auto: sudah ada sejak awal.
 const CREW := {
 	"masinis": {"name": "Masinis", "cat": ["drive"], "lv": 1, "cost": 0, "pay": 0, "max": 1, "auto": true, "desc": "Selalu di kabin lokomotif mengemudikan kereta. Latih masinis agar perjalanan lebih cepat.", "uni": "2f4a7a", "hat": "cap", "hatc": "2f4a7a"},
-	"kondektur": {"name": "Kondektur", "cat": ["ticket", "kacau_tiket"], "lv": 2, "cost": 120000, "pay": 18000, "max": 2, "desc": "Memeriksa tiket keliling gerbong. Menangkap penumpang gelap & pemalsu tiket.", "uni": "34406a", "hat": "peak", "hatc": "c0392b"},
-	"pramugara": {"name": "Pramugara Kereta", "cat": ["serve", "luggage"], "lv": 1, "cost": 90000, "pay": 14000, "max": 4, "desc": "Seperti pramugari, plus membantu bagasi. Tiap 5 gerbong hanya 1 pramugara.", "uni": "c0533f", "hat": "none"},
+	"kondektur": {"name": "Kondektur", "cat": ["ticket", "kacau_tiket"], "lv": 7, "cost": 120000, "pay": 18000, "max": 2, "desc": "Memeriksa tiket keliling gerbong, menagih penumpang gelap & menangkap Kru Gadungan.", "uni": "34406a", "hat": "peak", "hatc": "c0392b"},
+	"pramugara": {"name": "Pramugara Kereta", "cat": ["serve", "luggage"], "lv": 6, "cost": 90000, "pay": 14000, "max": 4, "desc": "Seperti pramugari, plus membantu bagasi. Tiap 5 gerbong hanya 1 pramugara.", "uni": "c0533f", "hat": "none"},
 	"pramugari": {"name": "Pramugari Kereta", "cat": ["serve"], "lv": 1, "cost": 90000, "pay": 14000, "max": 4, "desc": "Menyapa penumpang, mendorong troli & melayani pesanan, membantu koper, menunjukkan kursi, dan memanggil kru lain saat darurat. Tiap 5 gerbong hanya 1 pramugari.", "uni": "d0574a", "hat": "pill", "hatc": "d0574a", "fem": true},
-	"restorasi": {"name": "Petugas Restorasi", "cat": ["serve", "food"], "lv": 3, "cost": 140000, "pay": 20000, "max": 3, "post": "makan", "desc": "Mengantar makanan & minuman dari gerbong makan.", "uni": "f0e6d2", "hat": "none", "apron": "6a8f4e"},
-	"koki": {"name": "Koki Kereta", "cat": ["food"], "lv": 3, "cost": 180000, "pay": 26000, "max": 2, "post": "restorasi", "desc": "Hanya bekerja di dapur Gerbong Restorasi / Gerbong Makan: memasak nasi goreng, ayam geprek, mie godog, rendang & cuanki, lalu diantar pelayan. Masakan koki +25%.", "uni": "ffffff", "hat": "chef"},
-	"barista": {"name": "Barista Kereta", "cat": ["coffee"], "lv": 2, "cost": 110000, "pay": 16000, "max": 2, "post": "makan", "desc": "Hanya bekerja di konter Gerbong Makan: menyeduh kopi, teh & es lebih cepat, lalu diantar pelayan. Harga +30%.", "uni": "6b4a35", "hat": "beanie", "hatc": "2d2d2d", "apron": "3a2a1e"},
-	"kebersihan": {"name": "Petugas Kebersihan", "cat": ["clean"], "lv": 1, "cost": 70000, "pay": 11000, "max": 4, "desc": "Menyapu sampah & muntahan di semua gerbong.", "uni": "5fa36a", "hat": "cap", "hatc": "3f7a4a"},
-	"keamanan": {"name": "Petugas Keamanan", "cat": ["kacau"], "lv": 2, "cost": 160000, "pay": 22000, "max": 4, "desc": "Menangani pencopet, perusuh, pemabuk & pengacau lain.", "uni": "2b2b33", "hat": "beret", "hatc": "1d1d22"},
-	"teknisi": {"name": "Teknisi Kereta", "cat": ["repair"], "lv": 3, "cost": 150000, "pay": 20000, "max": 2, "desc": "Memperbaiki kursi rusak, coretan & bekas sabotase.", "uni": "e0892f", "hat": "helmet", "hatc": "f2c14e"},
-	"bagasi": {"name": "Petugas Bagasi", "cat": ["luggage", "kacau_bagasi"], "lv": 4, "cost": 110000, "pay": 15000, "max": 2, "desc": "Mengurus koper, menangkap pencuri bagasi & penyelundup.", "uni": "7a5a3a", "hat": "cap", "hatc": "4a3426"},
-	"medis": {"name": "Petugas Medis", "cat": ["medic"], "lv": 5, "cost": 200000, "pay": 28000, "max": 2, "desc": "Merawat penumpang sakit & pemabuk yang tumbang.", "uni": "f4f4f4", "hat": "nurse", "hatc": "ffffff", "cross": true},
-	"tiket": {"name": "Petugas Tiket", "cat": ["board", "ticket", "kacau_tiket"], "lv": 2, "cost": 100000, "pay": 15000, "max": 1, "desc": "Menaikkan penumpang di peron secara otomatis & cek tiket palsu.", "uni": "3f6f9a", "hat": "peak", "hatc": "3f6f9a"},
+	"restorasi": {"name": "Petugas Restorasi", "cat": ["serve", "food"], "lv": 10, "cost": 140000, "pay": 20000, "max": 3, "post": "restorasi", "desc": "Mengantar makanan & minuman dari Gerbong Restorasi.", "uni": "f0e6d2", "hat": "none", "apron": "6a8f4e"},
+	"koki": {"name": "Chef", "cat": ["food"], "lv": 3, "cost": 180000, "pay": 26000, "max": 2, "post": "restorasi", "desc": "Hanya bekerja di dapur Gerbong Restorasi: memasak nasi goreng, ayam geprek, mie godog, rendang & cuanki, lalu diantar pelayan. Masakan chef +25%.", "uni": "ffffff", "hat": "chef"},
+	"barista": {"name": "Barista Kereta", "cat": ["coffee"], "lv": 4, "cost": 110000, "pay": 16000, "max": 2, "post": "restorasi", "desc": "Hanya bekerja di meja kopi Gerbong Restorasi: menyeduh kopi, teh & es lebih cepat, lalu diantar pelayan. Harga +30%.", "uni": "6b4a35", "hat": "beanie", "hatc": "2d2d2d", "apron": "3a2a1e"},
+	"kebersihan": {"name": "Petugas Kebersihan", "cat": ["clean"], "lv": 2, "cost": 70000, "pay": 11000, "max": 4, "desc": "Menyapu sampah & muntahan di semua gerbong.", "uni": "5fa36a", "hat": "cap", "hatc": "3f7a4a"},
+	"keamanan": {"name": "Petugas Keamanan", "cat": ["kacau"], "lv": 5, "cost": 160000, "pay": 22000, "max": 4, "desc": "Menangani pencopet, perusuh, pemabuk & pengacau lain.", "uni": "2b2b33", "hat": "beret", "hatc": "1d1d22"},
+	"teknisi": {"name": "Teknisi Kereta", "cat": ["repair"], "lv": 9, "cost": 150000, "pay": 20000, "max": 2, "desc": "Memperbaiki kursi rusak, coretan & bekas sabotase.", "uni": "e0892f", "hat": "helmet", "hatc": "f2c14e"},
+	"bagasi": {"name": "Petugas Bagasi", "cat": ["luggage", "kacau_bagasi"], "lv": 10, "cost": 110000, "pay": 15000, "max": 2, "desc": "Mengurus koper, menangkap pencuri bagasi & penyelundup.", "uni": "7a5a3a", "hat": "cap", "hatc": "4a3426"},
+	"medis": {"name": "Petugas Medis", "cat": ["medic"], "lv": 8, "cost": 200000, "pay": 28000, "max": 2, "desc": "Merawat penumpang sakit & pemabuk yang tumbang.", "uni": "f4f4f4", "hat": "nurse", "hatc": "ffffff", "cross": true},
+	"tiket": {"name": "Petugas Tiket", "cat": ["board", "ticket", "kacau_tiket"], "lv": 10, "cost": 100000, "pay": 15000, "max": 1, "desc": "Menaikkan penumpang di peron secara otomatis & cek tiket palsu.", "uni": "3f6f9a", "hat": "peak", "hatc": "3f6f9a"},
 }
-const CREW_ORDER := ["masinis", "kondektur", "pramugara", "pramugari", "restorasi", "koki", "barista", "kebersihan", "keamanan", "teknisi", "bagasi", "medis", "tiket"]
+const CREW_ORDER := ["masinis", "pramugari", "kebersihan", "koki", "barista", "keamanan", "pramugara", "kondektur", "medis", "teknisi", "restorasi", "bagasi", "tiket"]
 
 # ---------------------------------------------------------------- pengacau
 ## by: kategori kru yang bisa menangani (pemain selalu bisa, durasinya hard).
 ## hard: detik nyata untuk pemain. fx: efek tiap beberapa menit kalau dibiarkan.
 const KACAU := {
-	"pencopet": {"name": "Pencopet", "lv": 1, "by": ["kacau"], "hard": 4.0, "fx": "steal", "fine": 25000, "desc": "Mengambil dompet penumpang. Uang & rating turun."},
+	"pencopet": {"name": "Pencopet", "lv": 5, "by": ["kacau"], "hard": 4.0, "fx": "steal", "fine": 25000, "desc": "Mengambil dompet penumpang. Uang & rating turun."},
 	"gelap": {"name": "Penumpang Gelap", "lv": 2, "by": ["kacau_tiket", "kacau"], "hard": 2.5, "fx": "freeride", "fine": 20000, "desc": "Naik tanpa tiket dan menempati kursi."},
 	"pengamen": {"name": "Pengamen", "lv": 1, "by": ["kacau"], "hard": 1.8, "fx": "noise", "fine": 5000, "desc": "Bernyanyi keras, mood penumpang sekitar turun."},
 	"asongan": {"name": "Pedagang Asongan Ilegal", "lv": 1, "by": ["kacau"], "hard": 2.0, "fx": "noise_trash", "fine": 8000, "desc": "Berjualan tanpa izin, sampah bungkus berserakan."},
@@ -214,16 +213,16 @@ const KACAU := {
 	"perusuh": {"name": "Perusuh", "lv": 6, "by": ["kacau"], "hard": 5.0, "fx": "damage", "fine": 40000, "desc": "Membuat onar & merusak kursi."},
 	"pemabuk": {"name": "Pemabuk", "lv": 4, "by": ["kacau", "medic"], "hard": 3.5, "fx": "vomit", "fine": 15000, "desc": "Sempoyongan, muntah di lorong."},
 	"ribut": {"name": "Pembuat Keributan", "lv": 2, "by": ["kacau"], "hard": 2.5, "fx": "noise", "fine": 10000, "desc": "Bertelepon keras & berdebat dengan penumpang."},
-	"vandalis": {"name": "Vandalis", "lv": 2, "by": ["kacau"], "hard": 3.0, "fx": "damage", "fine": 30000, "fix": "teknisi", "desc": "Mencoret dinding gerbong. Tangkap pelakunya, lalu bersihkan coretannya."},
+	"vandalis": {"name": "Vandalis", "lv": 9, "by": ["kacau"], "hard": 3.0, "fx": "damage", "fine": 30000, "fix": "teknisi", "desc": "Mencoret dinding gerbong. Tangkap pelakunya, lalu bersihkan coretannya."},
 	"maling_koper": {"name": "Pencuri Bagasi", "lv": 5, "by": ["kacau_bagasi", "kacau"], "hard": 3.5, "fx": "steal_lug", "fine": 35000, "desc": "Mengincar koper di rak & gerbong bagasi."},
 	"selundup": {"name": "Penyelundup Barang", "lv": 7, "by": ["kacau_bagasi", "kacau"], "hard": 3.5, "fx": "none", "fine": 60000, "desc": "Menyembunyikan barang selundupan. Tangkap untuk hadiah besar."},
 	"tiket_palsu": {"name": "Pemalsu Tiket", "lv": 4, "by": ["kacau_tiket"], "hard": 3.0, "fx": "fake", "fine": 30000, "desc": "Menjual tiket palsu ke penumpang lain."},
-	"petugas_palsu": {"name": "Kru Gadungan", "lv": 3, "by": ["kacau", "kacau_tiket"], "hard": 4.0, "fx": "steal", "fine": 45000, "desc": "Menyamar jadi kru dan menagih 'biaya tambahan'."},
+	"petugas_palsu": {"name": "Kru Gadungan", "lv": 7, "by": ["kacau", "kacau_tiket"], "hard": 4.0, "fx": "steal", "fine": 45000, "desc": "Menyamar jadi kru dan menagih 'biaya tambahan'."},
 	"terlarang": {"name": "Pembawa Barang Terlarang", "lv": 9, "by": ["kacau", "kacau_bagasi"], "hard": 4.0, "fx": "none", "fine": 70000, "desc": "Membawa barang berbahaya. Semua penumpang cemas."},
-	"sabotase": {"name": "Pelaku Sabotase", "lv": 4, "by": ["kacau"], "hard": 6.0, "fx": "sabotage", "fine": 100000, "fix": "teknisi", "desc": "Merusak sambungan gerbong sampai kereta melambat. Tangkap pelakunya, lalu perbaiki kerusakannya."},
+	"sabotase": {"name": "Pelaku Sabotase", "lv": 9, "by": ["kacau"], "hard": 6.0, "fx": "sabotage", "fine": 100000, "fix": "teknisi", "desc": "Merusak sambungan gerbong sampai kereta melambat. Tangkap pelakunya, lalu perbaiki kerusakannya."},
 }
 ## pengacau aktif sekarang: 4 jenis berilustrasi (assets/chars/kacau_<id>)
-const KACAU_ORDER := ["pencopet", "vandalis", "petugas_palsu", "sabotase"]
+const KACAU_ORDER := ["pencopet", "petugas_palsu", "vandalis", "sabotase"]
 
 # ---------------------------------------------------------------- penampilan karakter (gaya chibi)
 const SKINS := ["f6d7bd", "efc6a4", "e2ad86", "c98d64", "a8704c", "f3dcc8"]
@@ -234,11 +233,59 @@ const BAGS := ["c0533f", "4a7fa8", "6a8f4e", "e3b04a", "8a5a9e", "3a3a3a"]
 const NAMES_M := ["Budi", "Rizky", "Dimas", "Agus", "Fajar", "Bayu", "Yoga", "Andi", "Ilham", "Joko", "Reza", "Tono", "Kevin", "Hendra", "Arif"]
 const NAMES_F := ["Sari", "Dewi", "Putri", "Ayu", "Rina", "Nadia", "Maya", "Lestari", "Indah", "Citra", "Wulan", "Tari", "Nisa", "Fitri", "Siti"]
 
-const LV_MAX_WAGON := {3: 1, 5: 1, 7: 1, 9: 1, 12: 1, 15: 1}   # +slot gerbong di level ini
+# ---------------------------------------------------------------- perjalanan level 1-9
+## Tiap level = 1 masalah baru + 1 kru yang mengatasinya. ev/n: misi (kejadian yang dihitung & jumlahnya).
+## start: kru langsung bergabung di awal level (dapur butuh tenaganya); selain itu bergabung setelah misi selesai,
+## sebelumnya kamu yang mengerjakan tugasnya. gift: gerbong hadiah. news: hal baru di level ini.
+const LEVELS := {
+	1: {"title": "Hari Pertama", "crew": "pramugari", "start": true, "hud": "Antar ke kursi", "ev": "guide", "n": 10, "icon": "guide",
+		"task": "Antar penumpang ke kursinya",
+		"news": ["Sapa penumpang yang naik", "Tunjukkan kursi ke yang bingung (ikon ?)", "Bantu angkat koper ke rak"]},
+	2: {"title": "Kereta Bersih", "crew": "kebersihan", "hud": "Bersihkan sampah", "ev": "clean", "n": 10, "icon": "broom", "gift": {"type": "penumpang", "tier": "eko"},
+		"task": "Bersihkan sampah",
+		"news": ["Gerbong Ekonomi ke-2 terpasang", "Penumpang mulai buang sampah", "Tanaman perlu disiram"]},
+	3: {"title": "Dapur Dibuka", "crew": "koki", "start": true, "hud": "Antar makanan", "ev": "meal", "n": 8, "icon": "nasi", "gift": {"type": "restorasi"},
+		"task": "Antar makanan",
+		"news": ["Gerbong Restorasi terpasang", "Penumpang mulai pesan makanan", "Isi troli di dapur, lalu antar"]},
+	4: {"title": "Waktunya Ngopi", "crew": "barista", "start": true, "hud": "Combo x3", "ev": "combo3", "n": 1, "icon": "kopi",
+		"task": "Capai Combo x3",
+		"news": ["Minuman & camilan masuk menu", "Antar beruntun tanpa jeda = Combo & tip", "Bisa upgrade ke Ekonomi Premium"]},
+	5: {"title": "Awas Copet!", "crew": "keamanan", "hud": "Tangkap pencopet", "ev": "catch", "n": 2, "icon": "alert",
+		"task": "Tangkap pencopet",
+		"news": ["Pencopet mulai beraksi", "Tangkap sendiri: dekati lalu tekan tombol hijau", "Gerbong Bagasi bisa dibeli"]},
+	6: {"title": "Bagi Tugas", "crew": "pramugara", "hud": "Dapat 2 bintang", "ev": "star2", "n": 1, "icon": "star",
+		"task": "Dapat 2 bintang dalam satu perjalanan",
+		"news": ["Gerbong Bisnis terbuka", "Bintang didapat dari target pendapatan", "Kereta makin panjang, segera ada bantuan"]},
+	7: {"title": "Periksa Tiket", "crew": "kondektur", "hud": "Periksa tiket", "ev": "ticket", "n": 15, "icon": "tiket",
+		"task": "Periksa tiket penumpang",
+		"news": ["Ada penumpang gelap tanpa tiket", "Kru Gadungan menagih uang palsu", "Periksa tiket selama kereta berjalan"]},
+	8: {"title": "Kotak P3K", "crew": "medis", "hud": "Rawat yang sakit", "ev": "heal", "n": 3, "icon": "obat",
+		"task": "Rawat penumpang sakit",
+		"news": ["Penumpang bisa sakit di perjalanan", "Bisnis bisa naik jadi Eksekutif"]},
+	9: {"title": "Tangan Terampil", "crew": "teknisi", "hud": "Perbaiki kerusakan", "ev": "repair", "n": 3, "icon": "wrench",
+		"task": "Perbaiki kerusakan",
+		"news": ["Vandalis & Pelaku Sabotase muncul", "Lampu gerbong bisa padam", "Gerbong Pembangkit bisa dibeli"]},
+}
+## Urutan rangkaian dari depan: Bagasi, Ekonomi, Restorasi (tengah), Bisnis, Eksekutif, kelas atas, barang, Pembangkit
+const TRAIN_ORDER := {"bagasi": 0, "eko": 1, "ekoprem": 1, "restorasi": 2, "makan": 2, "bisnis": 3, "wisata": 3, "eksekutif": 4, "luxury": 5, "sleeper": 5, "panoramic": 5, "pembangkit": 9}
+const LV_TRASH := 2
+const LV_FOOD := 3
+const LV_DRINK := 4
+const LV_TICKET := 7
+const LV_SICK := 8
+const LV_BREAK := 9
+const LOADOUT_LV3 := {"nasi": 2, "geprek": 2, "sup": 2, "rendang": 2, "cuanki": 1}
+
+
+static func train_rank(w: Dictionary) -> int:
+	return int(TRAIN_ORDER.get(w.get("tier", "eko") if w.type == "penumpang" else w.type, 7))
+
+
+const LV_MAX_WAGON := {2: 1, 3: 1, 4: 1, 5: 1, 6: 1, 7: 1, 8: 1, 10: 1, 12: 1, 15: 1}   # +slot gerbong di level ini
 
 
 static func xp_need(lv: int) -> int:
-	return int(round(120.0 * pow(float(lv), 1.45)))
+	return int(round(110.0 * pow(float(lv), 1.3)))
 
 
 static func rp(v: float) -> String:

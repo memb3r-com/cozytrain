@@ -156,9 +156,32 @@ static func loco_cabin_x() -> float:
 	return art_pt(0, "lokomotif", 600 + float(WART.lokomotif.ox), 0).x
 
 
-## Lantai di balik konter Gerbong Makan (dunia), tempat barista & koki berdiri.
+## Konter tiap gerbong dapur (px gambar): lantai di baliknya & rentang x tiap konter.
+const COUNTERS := {
+	"makan": {"y": 333.0, "xs": [[110, 375]]},
+	"restorasi": {"y": 338.0, "xs": [[86, 760], [858, 1062]], "koki": 636, "barista": 932},
+}
+
+
+## Lantai di balik konter (dunia), tempat barista & chef berdiri.
 static func counter_floor_y(i: int) -> float:
-	return art_pt(i, "makan", 0, 455 + float(WART.makan.oy) - 122).y
+	var ak := art_key(i)
+	return art_pt(i, ak, 0, float(COUNTERS[ak].y) + float(WART[ak].oy)).y
+
+
+## Titik kerja chef (kompor) / barista (mesin kopi) di Gerbong Restorasi
+static func kitchen_x(i: int, role: String) -> float:
+	if art_key(i) != "restorasi": return post_x(i, "restorasi")
+	return art_pt(i, "restorasi", float(COUNTERS.restorasi[role]) + float(WART.restorasi.ox), 0).x
+
+
+## Apakah x (dunia) ada di balik salah satu konter gerbong ke-i?
+static func behind_counter(i: int, x: float) -> bool:
+	var ak := art_key(i)
+	if not COUNTERS.has(ak): return false
+	for r in COUNTERS[ak].xs:
+		if x > art_pt(i, ak, float(r[0]) + float(WART[ak].ox), 0).x and x < art_pt(i, ak, float(r[1]) + float(WART[ak].ox), 0).x: return true
+	return false
 
 
 ## Rentang x konter bar (dunia)
@@ -318,12 +341,12 @@ func _art_car(i: int, ak: String) -> void:
 			var o := art_pt(i, ak, a.ox, a.oy)
 			draw_texture_rect(art_tex(ak), Rect2(o, Vector2(a.w, a.h) * s), false)
 			for d in g.damage_of(i):
-				_damage_mark(d.x, i)
+				if not d.get("lamp", false): _damage_mark(d.x, i)
 		"mid":
-			# konter bar & dapur Gerbong Makan di depan barista / koki
-			if ak == "makan":
+			# konter dapur & meja kopi di depan barista / chef
+			if COUNTERS.has(ak):
 				var o2 := art_pt(i, ak, a.ox, a.oy)
-				draw_texture_rect(art_tex("makan_konter"), Rect2(o2, Vector2(a.w, a.h) * s), false)
+				draw_texture_rect(art_tex(ak + "_konter"), Rect2(o2, Vector2(a.w, a.h) * s), false)
 		"front":
 			# batang sambungan antar gerbong
 			if i > 0:
@@ -604,7 +627,7 @@ func _car_back(i: int, w: Dictionary) -> void:
 	_rr(Rect2(x0 + W - 70, 470, 16, 44), D.C_RED, 6, D.C_LINE, 3)
 	# coretan / kerusakan
 	for d in g.damage_of(i):
-		_damage_mark(d.x, i)
+		if not d.get("lamp", false): _damage_mark(d.x, i)
 	# isi gerbong
 	match k:
 		"makan": _dining_back(i, w)

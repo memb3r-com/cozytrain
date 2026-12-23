@@ -105,20 +105,21 @@ func _ready() -> void:
 		S.min = 12 * 60.0
 		_export_sheets.call_deferred(str(_args.sheets))
 		return
-	# simpanan lama: pindahkan Gerbong Makan ke depan (tepat setelah lokomotif)
-	for wi2 in S.wagons.size():
-		if S.wagons[wi2].type == "makan" and wi2 > 0:
-			var mw = S.wagons[wi2]
-			S.wagons.remove_at(wi2)
-			S.wagons.insert(0, mw)
-			break
+	if _args.has("lv"): _setup_level(int(_args.lv))
+	if _args.has("role"): S.prole = str(_args.role)
+	if _order() != range(S.wagons.size()):
+		S.wagons = _sorted_wagons()
+		S.lights_off = {}
+		S.doors = {}
 	Train.ws = S.wagons
+	_ensure_staff()
 	_rebuild_lights()
 	_spawn_crew_all()
 	trim_hosts()
 	_spawn_player()
 	_setup_play()
-	_ensure_fill()       # kereta tidak pernah kosong: minimal 70% kursi tiap gerbong terisi
+	# kereta tidak pernah kosong (min. 70% kursi terisi); hari pertama penumpangnya naik dari peron
+	if S.tut.get("hello", false) or int(S.lv) > 1: _ensure_fill()
 	if S.phase == "stop":
 		_spawn_left = _plat_count()
 	ui = UiScript.new()
@@ -129,7 +130,8 @@ func _ready() -> void:
 	_clamp_cam()
 	if not S.tut.get("hello", false):
 		S.tut.hello = true
-		banner("Selamat datang! Penumpang naik sendiri — sapa mereka, isi troli di Gerbong Makan, lalu layani pesanan.")
+		banner("Selamat datang! Sapa penumpang & tunjukkan kursinya.")
+		if not _args.has("nointro"): ui.level_popup(int(S.lv))
 	if _args.has("demo"):
 		_demo()
 	if _args.has("auto"):
@@ -137,10 +139,16 @@ func _ready() -> void:
 		S.auto_clean = true
 	ui.refresh_speed()
 	ui._nav_style()
+	if _old_save and not _args.has("nointro"): ui.level_popup(int(S.lv))
+	if _args.has("lvlog"): _lvlog()
+	if _args.has("arrtest"): _arrtest()
+	if _args.has("taptest"): _taptest()
+	if _args.has("poptest"): _poptest()
+	if _args.has("lvpop"): ui.level_popup(int(_args.lvpop))
+	if _args.has("mispop"): ui.mission_popup(int(_args.mispop), true, 25000.0 * int(_args.mispop))
+	if _args.has("lamptest"): _lamp_fail()
 	if _args.has("sheet"):
 		ui.open_sheet(str(_args.sheet), int(_args.get("arg", "0")))
-	if not S.has("prole") and not _args.has("nointro"):
-		ui.open_sheet("role")
 	if _args.has("joytest"):
 		var x0 := player.position.x
 		joy = 1.0
@@ -551,14 +559,7 @@ func _new_game() -> void:
 		if w.has("tier"): nw.tier = w.tier
 		S.wagons.append(nw)
 	S.crew.append({"role": "masinis", "name": "Pak Darto", "look": Spr.random_look("masinis")})
-	_station_staff()
-
-
-## Barista (bar) & koki (dapur) selalu berjaga di Gerbong Makan.
-func _station_staff() -> void:
-	for r in ["barista", "koki"]:
-		if crew_count(r) == 0:
-			S.crew.append({"role": r, "name": ("Mas Bayu" if r == "barista" else "Bu Sari"), "look": Spr.random_look(r)})
+	S.lvl_v2 = true
 
 
 # ================================================================ simpan
@@ -585,15 +586,25 @@ func _load() -> bool:
 	S.phase = "stop"     # penumpang tidak disimpan: lanjut dari stasiun
 	S.pt = 0.0
 	speed = float(S.get("speed", 1.0))
-	# Gerbong Makan wajib (tempat pramugari mengisi keranjang)
-	var has_supply := false
+	# simpanan dari versi sebelum ada misi level: dapur pindah ke Gerbong Restorasi, minimal Level 4
+	# (chef & barista sudah ada), kru yang terlewat ikut bergabung lewat _ensure_staff()
+	if not v.has("lvl_v2"):
+		_old_save = true
+		S.lv = maxi(int(S.lv), 4)
+		S.erase("mis")
+	for c in S.crew:
+		if c.role == "koki" and c.name == "Bu Sari": c.name = "Chef Rama"
+	var kitchen := false
 	for w in S.wagons:
-		if w.type in ["makan", "restorasi"]: has_supply = true
-	if not has_supply:
-		S.wagons.insert(mini(1, S.wagons.size()), {"type": "makan", "lvl": 1})
-	if not S.get("staff_v1", false):
-		S.staff_v1 = true
-		_station_staff()
+		if w.type == "restorasi": kitchen = true
+	for w in S.wagons:
+		if w.type == "makan" and not kitchen and not v.has("lvl_v2"):
+			for it in Decor.of(w).items: decor_store(it[0])
+			w.erase("decor")
+			w.type = "restorasi"
+			kitchen = true
+	if not kitchen and int(S.lv) >= D.LV_FOOD and not has_food():
+		S.wagons.append({"type": "restorasi", "lvl": 1})
 	return true
 
 
@@ -621,6 +632,9 @@ func station_name(offset := 0) -> String:
 
 func leg_len() -> float:
 	var l := D.LEG_MIN
+	# dua level pertama tugasnya masih sedikit: perjalanannya lebih pendek
+	if int(S.lv) == 1: l *= 0.5
+	elif int(S.lv) == 2: l *= 0.7
 	if has_wagon("perawatan"):
 		l *= 0.85
 	l *= 1.0 - 0.03 * (int(S.get("masinis_lv", 1)) - 1)
@@ -820,6 +834,7 @@ func _arrive() -> void:
 	var nm := station_name()
 	banner("Tiba di %s" % nm)
 	_trip_result()
+	_check_level()
 	# penumpang turun
 	for p in passengers.duplicate():
 		p.d.legs -= 1
@@ -880,6 +895,7 @@ func _depart() -> void:
 	else:
 		banner("Berangkat menuju %s" % station_name(1))
 	_maybe_kacau()
+	_maybe_lamp()
 
 
 func _pay_salaries() -> void:
@@ -910,23 +926,362 @@ func spend(v: float) -> bool:
 
 func add_xp(v: int) -> void:
 	S.xp += v
-	while int(S.xp) >= D.xp_need(int(S.lv)):
+	_check_level()
+
+
+# ================================================================ perjalanan level: misi, kru bergabung, gerbong hadiah
+var _lv_q := false
+var _old_save := false
+
+
+func level_def() -> Dictionary:
+	return D.LEVELS.get(int(S.lv), {})
+
+
+## Kemajuan misi level ini: {lv, c: hitungan, done}
+func mis() -> Dictionary:
+	if not S.has("mis") or int(S.mis.get("lv", 0)) != int(S.lv):
+		S.mis = {"lv": int(S.lv), "c": 0, "done": false}
+	return S.mis
+
+
+func mission_done() -> bool:
+	return level_def().is_empty() or bool(mis().done)
+
+
+## Dipanggil tiap ada kejadian yang bisa dihitung misi (guide, clean, meal, combo3, catch, star2, ticket, heal, repair).
+func mission(ev: String, n := 1) -> void:
+	var L := level_def()
+	if L.is_empty() or L.ev != ev or mis().done:
+		return
+	mis().c = mini(int(mis().c) + n, int(L.n))
+	if int(mis().c) >= int(L.n):
+		mis().done = true
+		_mission_finish.call_deferred(int(S.lv))
+
+
+func _mission_finish(lv: int) -> void:
+	var L: Dictionary = D.LEVELS[lv]
+	var had := crew_count(L.crew) > 0
+	var bonus := 25000.0 * lv
+	S.money += bonus
+	S.stats.earned += bonus
+	_ensure_staff()
+	if ui and not _args.has("nointro"): ui.mission_popup(lv, not L.get("start", false) and not had and crew_count(L.crew) > 0, bonus)
+	banner("Misi selesai: %s!" % L.task)
+	_check_level()
+	save()
+
+
+## Naik level butuh XP penuh DAN misi selesai. Ditunda ke akhir frame karena susunan gerbong bisa berubah.
+func _check_level() -> void:
+	var need := D.xp_need(int(S.lv))
+	if int(S.xp) >= need and mission_done() and not wait_station():
+		if not _lv_q:
+			_lv_q = true
+			_apply_levels.call_deferred()
+	else:
+		S.xp = mini(int(S.xp), int(need * 1.5))
+
+
+## Gerbong hadiah dipasang di stasiun, jadi naik ke level itu menunggu kereta berhenti.
+func wait_station() -> bool:
+	return S.phase == "run" and D.LEVELS.get(int(S.lv) + 1, {}).has("gift")
+
+
+func _apply_levels() -> void:
+	_lv_q = false
+	while int(S.xp) >= D.xp_need(int(S.lv)) and mission_done() and not wait_station():
 		S.xp -= D.xp_need(int(S.lv))
-		S.lv += 1
-		S.dia += 5
-		var msg := "Naik ke Level %d! +5 Diamond" % S.lv
-		var unl := []
-		for k in D.WAGON_ORDER:
-			if int(D.WAGONS[k].lv) == int(S.lv): unl.append(D.WAGONS[k].name)
-		for k in D.CREW_ORDER:
-			if int(D.CREW[k].lv) == int(S.lv): unl.append(D.CREW[k].name)
-		for t in D.TIER_ORDER:
-			if int(D.TIERS[t].lv) == int(S.lv): unl.append("Upgrade " + D.TIERS[t].name)
-		if D.LV_MAX_WAGON.has(int(S.lv)):
-			unl.append("+1 slot gerbong")
-		if not unl.is_empty():
-			msg += "\nTerbuka: " + ", ".join(unl)
-		if ui: ui.popup("Naik Level!", msg)
+		_level_up()
+	save()
+
+
+func _level_up() -> void:
+	S.lv += 1
+	S.dia += 5
+	var L := level_def()
+	mis()
+	if int(S.lv) == D.LV_DRINK: S.loadout = D.DEFAULT_LOADOUT.duplicate()
+	if L.has("gift"): _gift_wagon(L.gift)
+	_ensure_staff()
+	if ui == null or _args.has("nointro"):
+		return
+	if not L.is_empty():
+		ui.level_popup(int(S.lv))
+		return
+	var unl := []
+	for k in D.WAGON_ORDER:
+		if int(D.WAGONS[k].lv) == int(S.lv): unl.append(D.WAGONS[k].name)
+	for k in D.CREW_ORDER:
+		if int(D.CREW[k].lv) == int(S.lv): unl.append(D.CREW[k].name)
+	for t in D.TIER_ORDER:
+		if int(D.TIERS[t].lv) == int(S.lv): unl.append("Upgrade " + D.TIERS[t].name)
+	if D.LV_MAX_WAGON.has(int(S.lv)):
+		unl.append("+1 slot gerbong")
+	ui.popup("Naik Level!", "Naik ke Level %d! +5 Diamond" % S.lv + ("\nTerbuka: " + ", ".join(unl) if not unl.is_empty() else ""))
+
+
+func _gift_wagon(gf: Dictionary) -> void:
+	if gf.type == "restorasi" and has_wagon("restorasi"): return
+	if gf.type == "penumpang" and _seat_wagons().size() >= 2: return
+	var w := gf.duplicate()
+	w.lvl = 1
+	S.wagons.append(w)
+	arrange_wagons()
+	_rebuild_lights()
+	if S.phase == "run": _ensure_fill()
+	else: _spawn_left = maxi(_spawn_left, _plat_count() - waiting.size())
+
+
+## Boleh direkrut & dimainkan? Kru level ini baru terbuka setelah misinya selesai (chef & barista: langsung).
+func role_open(role: String) -> bool:
+	var need := int(D.CREW[role].lv)
+	if role in ["masinis", "pramugari"] or int(S.lv) > need or crew_count(role) > 0 or role == prole():
+		return true
+	if int(S.lv) < need:
+		return false
+	var L := level_def()
+	return L.get("crew", "") != role or L.get("start", false) or mission_done()
+
+
+## Kru dari level yang sudah dilewati bergabung otomatis (kecuali yang pernah kamu pecat).
+func _ensure_staff() -> void:
+	for lv in D.LEVELS:
+		if int(lv) > int(S.lv): break
+		var role: String = D.LEVELS[lv].crew
+		if crew_count(role) > 0 or not role_open(role) or role in S.get("fired", []):
+			continue
+		if role in D.HOSTS and crew_max(role) <= 0:
+			continue
+		if STATION_CREW.has(role) and station_wagon(role) < 0:
+			continue
+		var L := Spr.random_look(role)
+		var nm: String = {"koki": "Chef Rama", "barista": "Mas Bayu"}.get(role, (D.NAMES_F if L.fem else D.NAMES_M).pick_random())
+		var c := {"role": role, "name": nm, "look": L}
+		S.crew.append(c)
+		if player and is_instance_valid(player):
+			var n := _spawn_crew(c)
+			if not STATION_CREW.has(role): n.position.x = clampf(player.position.x - 260.0, Train.car_x(1) + 60.0, Train.train_len(S.wagons.size()) - 60.0)
+
+
+## Tugas kru yang belum bergabung / tidak ada dikerjakan karakter utama dulu.
+func training(role: String) -> bool:
+	return int(S.lv) >= int(D.CREW[role].lv) and crew_count(role) == 0
+
+
+## Menu yang sudah terbuka: makanan berat mulai Level 3 (chef), minuman & camilan mulai Level 4 (barista).
+func item_open(it: String) -> bool:
+	return int(S.lv) >= (D.LV_FOOD if it in D.MEALS else D.LV_DRINK)
+
+
+# ---------------------------------------------------------------- susunan rangkaian
+func _order() -> Array:
+	var o := range(S.wagons.size())
+	o.sort_custom(func(a, b):
+		var ra := D.train_rank(S.wagons[a])
+		var rb := D.train_rank(S.wagons[b])
+		return ra < rb if ra != rb else a < b)
+	return o
+
+
+func _sorted_wagons() -> Array:
+	return _order().map(func(i): return S.wagons[i])
+
+
+## Susun ulang rangkaian: Bagasi, Ekonomi, Restorasi, Bisnis, Eksekutif, ..., Pembangkit.
+## Penumpang, kru, sampah, dll. ikut pindah bersama gerbongnya.
+func arrange_wagons() -> void:
+	var n: int = S.wagons.size()
+	var o := _order()
+	if o == range(n):
+		Train.ws = S.wagons
+		return
+	player_stand_up()
+	var ox := []
+	for i in n + 1: ox.append(Vector2(Train.car_x(i), Train.car_w(i)))
+	var to := {}
+	var nw := []
+	for k in n:
+		nw.append(S.wagons[o[k]])
+		to[int(o[k]) + 1] = k + 1
+	S.wagons = nw
+	Train.ws = S.wagons
+	var mv := func(x: float) -> float:
+		for i in range(1, n + 1):
+			if x >= ox[i].x - D.GAP and x <= ox[i].x + ox[i].y:
+				return Train.car_x(to[i]) + maxf(x - ox[i].x, 4.0)
+		return x
+	for t in trash:
+		t.wi = to[int(t.wi)]
+		t.x = mv.call(t.x)
+		t.node.position.x = t.x
+	for dd in dmg:
+		dd.wi = to[int(dd.wi)]
+		dd.x = mv.call(dd.x)
+	var occ := {}
+	for k in seat_occ:
+		var ps: PackedStringArray = str(k).split(":")
+		occ["%d:%s" % [to[int(ps[0])], ps[1]]] = seat_occ[k]
+	seat_occ = occ
+	var lo := {}
+	for k in S.get("lights_off", {}): lo[str(to.get(int(k), int(k)))] = S.lights_off[k]
+	S.lights_off = lo
+	S.doors = {}
+	for p in passengers:
+		p.d.wi = to[int(p.d.wi)]
+		if p.d.state in ["board", "lost"]:
+			# masih mencari kursi: langsung duduk supaya tidak salah gerbong
+			p.path.clear()
+			p.on_done = Callable()
+			p.bubble = ""
+			if p.get_parent() != root: p.reparent(root)
+		if p.d.state in ["board", "lost", "seated"]: _sit(p)
+	for w in crew + [player]:
+		if not is_instance_valid(w) or w.d.get("role", "") == "masinis": continue
+		if w.busy: _release(w)
+		w.busy = false
+		w.work_dur = 0.0
+		w.path.clear()
+		w.on_done = Callable()
+		w.set_pose("stand")
+		w.position.x = mv.call(w.position.x)
+	player_q.clear()
+	for k in kacau:
+		k.d.wi = to[int(k.d.wi)]
+		k.d.claim = null
+		k.busy = false
+		k.path.clear()
+		k.position.x = mv.call(k.position.x)
+	for w in trolleys:
+		if is_instance_valid(w) and is_instance_valid(trolleys[w]): trolleys[w].position.x = mv.call(trolleys[w].position.x)
+	cam.position.x = player.position.x if cam_follow else cam.position.x
+	_clamp_cam()
+	Decor.touch()
+
+
+## Untuk uji (--lvlog=detik): catat perkembangan level saat dimainkan otomatis.
+func _lvlog() -> void:
+	var t0 := Time.get_ticks_msec()
+	if _args.has("ts"): Engine.time_scale = float(_args.ts)
+	var last := ""
+	var gt := 0.0
+	while Time.get_ticks_msec() - t0 < int(_args.lvlog) * 1000:
+		await get_tree().create_timer(1.0).timeout
+		gt += 1.0
+		var k := "LV%d mis %s/%s xp %d/%d" % [int(S.lv), mis().c, level_def().get("n", "-"), int(S.xp), D.xp_need(int(S.lv))]
+		var roles := {}
+		for c in S.crew: roles[c.role] = roles.get(c.role, 0) + 1
+		var kk := "%d/%s" % [int(S.lv), mis().c]
+		if kk != last or int(gt) % 120 == 0:
+			last = kk
+			print("%5d dtk | hari %d %02d:%02d %s | %s | uang %d rating %.1f | penumpang %d sampah %d rusak %d kacau %d | %s | %s" % [int(gt), int(S.day), int(S.min) / 60, int(S.min) % 60, S.phase, k, int(S.money), float(S.rating), passengers.size(), trash.size(), dmg.size(), kacau.size(), ",".join(S.wagons.map(func(w): return w.get("tier", w.type) if w.type == "penumpang" else w.type)), ",".join(roles.keys())])
+		if player and not player.busy and int(gt) % 8 == 0:
+			for k2 in kacau:
+				if not k2.d.caught: player_do({"t": "kacau", "o": k2})
+			for d2 in dmg: player_do({"t": "repair", "o": d2})
+		if _args.has("lvbuy") and randf() < 0.02:
+			for w in [["penumpang", "eksekutif"], ["penumpang", "bisnis"], ["pembangkit", ""], ["bagasi", ""], ["sleeper", ""], ["penumpang", "eko"]]:
+				if S.wagons.size() < max_wagons() and int(S.lv) >= maxi(int(D.WAGONS[w[0]].lv), int(D.TIERS[w[1]].lv) if w[1] != "" else 0) and count_wagon(w[0]) < (4 if w[0] == "penumpang" else 1) and float(S.money) > wagon_cost(w[0], w[1] if w[1] != "" else "eko"):
+					buy_wagon(w[0], w[1] if w[1] != "" else "eko")
+					break
+	print("LV dilayani ", S.stats.served, " bangkai tugas ", passengers.filter(func(p): return p.d.get("prep", "") == "need").size())
+	print("SELESAI LV")
+	get_tree().quit()
+
+
+## Untuk uji (--arrtest): beli gerbong saat kereta penuh, lalu pastikan semua tetap di tempatnya.
+func _arrtest() -> void:
+	S.money = 9e6
+	await get_tree().create_timer(4.0).timeout
+	for w in [["penumpang", "eko"], ["bagasi", "eko"], ["penumpang", "bisnis"], ["pembangkit", "eko"]]:
+		var who := {}
+		for p in passengers:
+			if p.d.state == "seated": who[p] = S.wagons[int(p.d.wi) - 1]
+		var tw := trash.map(func(t): return S.wagons[int(t.wi) - 1])
+		buy_wagon(w[0], w[1])
+		var bad := 0
+		for p in who:
+			var s: Dictionary = Train.seats(int(p.d.wi), S.wagons[int(p.d.wi) - 1])[int(p.d.si)]
+			if not is_same(who[p], S.wagons[int(p.d.wi) - 1]) or absf(p.position.x - s.pos.x) > 80 or seat_occ.get("%d:%d" % [p.d.wi, p.d.si]) != p: bad += 1
+		for i in trash.size():
+			if not is_same(tw[i], S.wagons[int(trash[i].wi) - 1]) or wagon_at_x(trash[i].x) != int(trash[i].wi): bad += 1
+		print("LV arr ", w, " -> ", S.wagons.map(func(x): return x.get("tier", x.type) if x.type == "penumpang" else x.type), " penumpang ", who.size(), " sampah ", trash.size(), " salah ", bad, " kru ", crew.map(func(c): return "%s@%d" % [c.d.role, wagon_at_x(c.position.x)]))
+		await get_tree().create_timer(1.5).timeout
+
+
+## Untuk uji (--taptest): ketuk sampah, pencopet, penumpang sakit, lampu padam; karakter harus mendatangi & menyelesaikannya.
+func _taptest() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var w := func(p: Vector2) -> Vector2: return p + root.position
+	spawn_trash(player.position.x + 300, wagon_at_x(player.position.x + 300), false)
+	_tap(w.call(Vector2(trash[-1].x, D.FLOOR_Y + 4)))
+	await get_tree().create_timer(9.0).timeout
+	print("LV tap sampah: sisa ", trash.size(), " misi ", mis())
+	if int(S.lv) >= 5:
+		_spawn_kacau("pencopet")
+		await get_tree().create_timer(0.5).timeout
+		var k: Npc = kacau[0]
+		k.position.x = player.position.x + 500
+		_tap(k.global_position + Vector2(0, -100))
+		await get_tree().create_timer(12.0 if training("keamanan") else 28.0).timeout
+		print("LV tap pencopet: tertangkap ", not is_instance_valid(k) or k.d.caught or not kacau.has(k), " misi ", mis())
+	if int(S.lv) >= 8:
+		var p: Npc = passengers.filter(func(q): return q.d.state == "seated")[0]
+		p.d.sick = true
+		p.d.orders = -1
+		_clear_req(p)
+		_new_req(p, S.wagons[int(p.d.wi) - 1])
+		print("LV sakit minta ", p.d.req)
+		player.position.x = p.position.x + 400
+		player_do({"t": "req", "o": p})
+		await get_tree().create_timer(12.0).timeout
+		print("LV obat: sakit ", p.d.sick, " misi ", mis())
+	if int(S.lv) >= 9:
+		_lamp_fail()
+		var dd: Dictionary = dmg[-1]
+		player.position.x = dd.x + 100
+		cam_follow = true
+		player.path.clear()
+		player.busy = false
+		player.job = {}
+		print("LV lampu padam ", light_off(int(dd.wi)), " tombol: ", action_hint())
+		for i in 8:
+			if not dmg.has(dd): break
+			player.position.x = float(dd.x) + 40
+			await get_tree().create_timer(0.5).timeout
+			print("LV   tombol ", action_hint())
+			player_action()
+			await get_tree().create_timer(5.0).timeout
+		print("LV perbaikan: sisa ", dmg.size(), " lampu mati ", light_off(int(dd.wi)), " misi ", mis())
+	print("LV selesai")
+	get_tree().quit()
+
+
+## Untuk uji (--poptest, tanpa --nointro): selesaikan misi & naik level, tutup popup satu per satu; game tidak boleh tertahan jeda.
+func _poptest() -> void:
+	await get_tree().create_timer(0.5).timeout
+	S.xp = D.xp_need(int(S.lv))
+	mission(level_def().ev, 99)
+	_spawn_kacau("pencopet")
+	for i in 8:
+		await get_tree().create_timer(0.4).timeout
+		var bs: Array = ui.root.find_children("*", "Button", true, false).filter(func(b): return b.text in ["Mulai!", "Lanjut", "Siap!", "Oke"] and not b.is_queued_for_deletion())
+		print("LV popup ", i, " tombol ", bs.map(func(b): return b.text), " jeda ", paused, " antre ", ui._pop_q.size(), " level ", S.lv, " kru ", S.crew.size())
+		if bs.is_empty(): break
+		bs[-1].pressed.emit()
+	get_tree().quit()
+
+
+## Untuk uji (--lv=N): kereta seperti pemain yang baru sampai di level N.
+func _setup_level(n: int) -> void:
+	S.lv = n
+	S.wagons = [{"type": "penumpang", "tier": "eko", "lvl": 1}]
+	if n >= 2: S.wagons.append({"type": "penumpang", "tier": "eko", "lvl": 1})
+	if n >= 3: S.wagons.append({"type": "restorasi", "lvl": 1})
+	if n >= 6: S.wagons.append({"type": "bagasi", "lvl": 1})
+	if n >= 7: S.wagons.append({"type": "penumpang", "tier": "bisnis" if n < 9 else "eksekutif", "lvl": 1})
+	if n >= 10: S.wagons.append({"type": "pembangkit", "lvl": 1})
 
 
 func max_wagons() -> int:
@@ -1020,7 +1375,7 @@ func _spawn_waiting() -> void:
 		r = maxi(r, _rank_of_wagon({"type": want}))
 	p.d = {"budget": r, "want": want, "legs": randi_range(1, 3), "mood": 62.0, "lug": randf() < 0.35,
 		"wi": -1, "si": -1, "req": "", "rt": 0.0, "rby": null, "cool": randf_range(5, 15), "state": "plat",
-		"sick": randf() < 0.06, "fare": 0, "orders": roll_orders()}
+		"sick": int(S.lv) >= D.LV_SICK and randf() < (0.06 if mission_done() else 0.15), "fare": 0, "orders": roll_orders()}
 	# bawaan penumpang (gambar assets/bags): koper untuk yang membawa bagasi, tas kecil untuk sebagian lainnya
 	if p.d.lug:
 		p.d.bag = D.SUITCASES.pick_random()
@@ -1156,13 +1511,16 @@ func board(p: Npc, wi: int) -> void:
 	var fare: float = info.fare * p.d.legs
 	if p.d.lug and has_wagon("bagasi"):
 		fare += D.WAGONS.bagasi.per_lug
+	# penumpang gelap: tidak membayar, baru ketahuan saat tiketnya diperiksa
+	p.d.gelap = int(S.lv) >= D.LV_TICKET and randf() < 0.1
+	if p.d.gelap: fare = 0.0
 	p.d.fare = fare
 	p.d.mood = clampf(60.0 + info.comfort + Decor.cozy(w) + (15.0 if p.d.want == w.type and p.d.want != "" else 0.0), 10, 100)
-	earn(fare, p.position + Vector2(0, -200))
+	if fare > 0: earn(fare, p.position + Vector2(0, -200))
 	S.stats.pass += 1
 	add_xp(2 + _rank_of_wagon(w))
 	p.d.greet = true                     # pramugari menyapa penumpang yang naik
-	var lost := randf() < 0.25           # sebagian penumpang bingung mencari kursi
+	var lost := randf() < (0.6 if int(S.lv) == 1 else 0.25)      # sebagian penumpang bingung mencari kursi
 	var door := _door_x(wi, p.position.x)
 	p.go([Vector2(door, D.PLATFORM_Y)], func():
 		if not is_instance_valid(p): return
@@ -1180,7 +1538,7 @@ func board(p: Npc, wi: int) -> void:
 			p.go([Vector2(door, D.FLOOR_Y), Vector2(ss[si].fx, D.FLOOR_Y)], func(): _sit(p)))
 	if not S.tut.get("board", false):
 		S.tut.board = true
-		banner("Bagus! Penumpang membayar tiket saat naik. Layani pesanannya selama perjalanan.")
+		banner("Bagus! Penumpang membayar tiket saat naik. Bantu yang bingung mencari kursi.")
 
 
 ## Penumpang (yang tadi bingung) berjalan ke kursinya.
@@ -1371,8 +1729,9 @@ func _tick_passengers(gm: float) -> void:
 	for p in passengers:
 		if p.d.state == "lost":
 			p.d.lt = float(p.d.get("lt", 0.0)) + gm
-			p.bubble_t = clampf(p.d.lt / 20.0, 0, 1)
-			if p.d.lt > 20.0:
+			var lmax := 45.0 if int(S.lv) == 1 else 20.0
+			p.bubble_t = clampf(p.d.lt / lmax, 0, 1)
+			if p.d.lt > lmax:
 				p.d.mood = clampf(float(p.d.mood) - 10, 0, 100)
 				_go_seat(p)                      # akhirnya mencari kursinya sendiri
 			continue
@@ -1382,10 +1741,12 @@ func _tick_passengers(gm: float) -> void:
 		var w: Dictionary = S.wagons[wi - 1]
 		var info := D.tier_info(w)
 		var m: float = p.d.mood
-		m -= tcount.get(wi, 0) * 0.12 * gm
+		m -= mini(tcount.get(wi, 0), 4) * 0.035 * gm
 		m -= dcount.get(wi, 0) * 0.08 * gm
+		# gerbong bersih & tenang: penumpang makin betah
+		if m < 82.0 and p.d.req == "" and not (tcount.has(wi) or dcount.has(wi) or noise.has(wi) or anx.has(wi)): m += 0.07 * gm
 		m -= noise.get(wi, 0) * 0.55 * gm
-		m -= anx.get(wi, 0) * 0.2 * gm
+		m -= anx.get(wi, 0) * 0.1 * gm
 		if w.type in ["panoramic", "wisata"] and not is_night: m += 0.06 * gm
 		if is_night and has_wagon("pembangkit"): m += 0.03 * gm
 		# pesanan
@@ -1405,13 +1766,13 @@ func _tick_passengers(gm: float) -> void:
 			# bertahap: di stasiun & awal perjalanan kru sibuk menunjukkan kursi + menaikkan bagasi;
 			# pesanan makanan baru muncul setelah kereta berjalan beberapa saat
 			var settled: bool = S.phase == "run" and float(S.pt) >= FOOD_AFTER
-			var can_order: bool = settled and int(p.d.get("orders", 0)) > 0
+			var can_order: bool = settled and int(S.lv) >= D.LV_FOOD and int(p.d.get("orders", 0)) > 0
 			if p.d.sick and settled: can_order = true
 			if can_order and p.d.cool <= 0 and randf() < rate * gm:
 				p.d.orders = int(p.d.get("orders", 0)) - 1
 				_new_req(p, w)
 		# sampah
-		if randf() < D.TRASH_CHANCE * float(info.get("mess", 1.0)) * gm * (1.6 if has_wagon("ternak") else 1.0):
+		if int(S.lv) >= D.LV_TRASH and randf() < D.TRASH_CHANCE * clampf(0.3 + 0.05 * (int(S.lv) - D.LV_TRASH), 0.3, 0.6) * float(info.get("mess", 1.0)) * gm * (1.6 if has_wagon("ternak") else 1.0):
 			spawn_trash(p.position.x + randf_range(-40, 40), wi, false)
 		p.d.mood = clampf(m, 0, 100)
 		var lying: bool = p.pose == "lie"
@@ -1430,19 +1791,22 @@ static func roll_orders() -> int:
 
 
 func _new_req(p: Npc, w: Dictionary) -> void:
-	var opts := ["kopi", "teh", "air", "tehkotak", "es", "kopi", "teh", "roti", "snack", "gorengan", "miecup", "kue"]
+	var opts := []
 	var rank := _rank_of_wagon(w)
-	if has_food(): opts += D.MEALS + D.MEALS.slice(0, 2)
+	if int(S.lv) >= D.LV_DRINK: opts += ["kopi", "teh", "air", "tehkotak", "es", "kopi", "teh", "roti", "snack", "gorengan", "miecup", "kue"]
+	if int(S.lv) >= D.LV_FOOD and has_food(): opts += D.MEALS + D.MEALS.slice(0, 2)
 	if rank >= 3 or w.type == "sleeper": opts += ["selimut", "bantal"]
 	if w.type == "sleeper" and night > 0.5: opts += ["selimut", "bantal", "selimut"]
-	if randf() < 0.08: opts += ["tiket"]
-	if p.d.sick and randf() < 0.5: opts = ["obat"]
+	if int(S.lv) >= D.LV_TICKET and randf() < 0.08: opts += ["tiket"]
+	if p.d.sick and (int(p.d.orders) < 0 or randf() < 0.6): opts = ["obat"]
+	if opts.is_empty():
+		return
 	var it: String = opts.pick_random()
 	# penumpang lebih sering memesan yang terlihat di troli (menu yang kamu atur)
 	if it in D.CART_ITEMS and randf() < 0.7:
 		var avail := []
 		for k in loadout():
-			if not (k in D.MEALS) or has_food(): avail.append(k)
+			if item_open(k) and (not (k in D.MEALS) or has_food()): avail.append(k)
 		if not avail.is_empty(): it = avail.pick_random()
 	p.d.req = it
 	p.d.rt = 0.0
@@ -1506,6 +1870,13 @@ func _maybe_kacau() -> void:
 	var ch := clampf(0.28 + 0.03 * float(S.lv), 0.0, 0.75)
 	if has_wagon("militer"): ch *= 0.7
 	var n := 0
+	# selama misinya belum selesai, pengacau yang dibutuhkan pasti muncul
+	if not mission_done() and level_def().ev in ["catch", "repair"]:
+		var must := pool.filter(func(k): return int(D.KACAU[k].lv) == int(S.lv))
+		if not must.is_empty():
+			_spawn_kacau(must.pick_random())
+			n = 1
+			ch = 0.4
 	while randf() < ch and n < 1 + int(S.lv / 5):
 		n += 1
 		ch *= 0.5
@@ -1513,6 +1884,33 @@ func _maybe_kacau() -> void:
 		if id == "sabotase" and has_wagon("inspeksi") and randf() < 0.6:
 			continue
 		_spawn_kacau(id)
+
+
+## Mulai Level 9 lampu gerbong bisa padam (jarang kalau ada Gerbong Pembangkit) dan perlu diperbaiki.
+func _maybe_lamp() -> void:
+	if int(S.lv) < D.LV_BREAK:
+		return
+	var ch := 0.35 if mission_done() else 0.7
+	if has_wagon("pembangkit"): ch *= 0.25
+	if randf() < ch: _lamp_fail()
+
+
+func _lamp_fail() -> void:
+	var ws := []
+	for i in range(1, S.wagons.size() + 1):
+		if Decor.key(i) != "" and not lamp_broken(i): ws.append(i)
+	if ws.is_empty(): return
+	var wi: int = ws.pick_random()
+	dmg.append({"x": Train.car_x(wi) + Train.car_w(wi) * randf_range(0.3, 0.7), "wi": wi, "claim": null, "sab": false, "lamp": true})
+	if not S.has("lights_off"): S.lights_off = {}
+	S.lights_off[str(wi)] = true
+	banner("Lampu %s padam! Perlu diperbaiki" % D.wagon_name(S.wagons[wi - 1]))
+
+
+func lamp_broken(wi: int) -> bool:
+	for dd in dmg:
+		if dd.wi == wi and dd.get("lamp", false): return true
+	return false
 
 
 func _seat_wagons() -> Array:
@@ -1594,7 +1992,7 @@ func _kacau_fx(k: Npc) -> void:
 			S.money -= v
 			float_text(at, "-" + D.rp(v), D.C_RED)
 			var p := _nearest_pass(k.position.x, k.d.wi)
-			if p: p.d.mood -= 22
+			if p: p.d.mood -= 12
 			banner("%s beraksi! Dompet penumpang hilang" % D.KACAU[id].name)
 		"freeride":
 			S.money -= 6000
@@ -1692,8 +2090,8 @@ func _spawn_player() -> void:
 
 func hire(role: String) -> void:
 	var cd: Dictionary = D.CREW[role]
-	if int(S.lv) < int(cd.lv):
-		toast("Terbuka di Level %d" % cd.lv)
+	if not role_open(role):
+		toast("Terbuka di Level %d" % cd.lv if int(S.lv) < int(cd.lv) else "Selesaikan misi Level %d dulu" % cd.lv)
 		return
 	if crew_count(role) >= crew_max(role):
 		if role in D.HOSTS:
@@ -1702,7 +2100,7 @@ func hire(role: String) -> void:
 			toast("Maksimal %d %s" % [cd.max, cd.name])
 		return
 	if STATION_CREW.has(role) and station_wagon(role) < 0:
-		toast("%s butuh %s dulu" % [cd.name, "Gerbong Makan" if role == "barista" else "Gerbong Restorasi atau Gerbong Makan"])
+		toast("%s butuh %s dulu" % [cd.name, "Gerbong Restorasi"])
 		return
 	if not spend(cd.cost):
 		return
@@ -1710,6 +2108,7 @@ func hire(role: String) -> void:
 	var nm: String = (D.NAMES_F if L.fem else D.NAMES_M).pick_random()
 	var c := {"role": role, "name": nm, "look": L}
 	S.crew.append(c)
+	if role in S.get("fired", []): S.fired.erase(role)
 	var n := _spawn_crew(c)
 	n.position = Vector2(station_x(role) if STATION_CREW.has(role) else Train.car_x(1) + 100, D.FLOOR_Y)
 	banner("%s %s bergabung!" % [cd.name, nm])
@@ -1724,6 +2123,9 @@ func fire(role: String) -> void:
 		if S.crew[i].role == role:
 			var rec: Dictionary = S.crew[i]
 			S.crew.remove_at(i)
+			if crew_count(role) == 0:
+				if not S.has("fired"): S.fired = []
+				S.fired.append(role)
 			for n in crew:
 				if n.d.rec == rec:
 					_release(n)
@@ -1753,6 +2155,9 @@ func host_block(n: Npc) -> int:
 	return k
 
 
+var _help := false
+
+
 func _in_zone(n: Npc, x: float) -> bool:
 	if n.kind == "player" or not (n.d.get("role", "") in D.HOSTS):
 		return true
@@ -1761,7 +2166,15 @@ func _in_zone(n: Npc, x: float) -> bool:
 	var hi := mini(lo + 4, S.wagons.size())
 	if lo > S.wagons.size():
 		return false
-	return x >= Train.car_x(lo) - 20 and x <= Train.car_x(hi) + Train.car_w(hi) + 20
+	if x < Train.car_x(lo) - 20 or x > Train.car_x(hi) + Train.car_w(hi) + 20:
+		return false
+	# berdua bagi tugas: pramugari di depan Gerbong Restorasi, pramugara di belakangnya (saling bantu kalau senggang)
+	var role: String = n.d.role
+	var mate: String = "pramugara" if role == "pramugari" else "pramugari"
+	var kw := supply_wagon()
+	if _help or kw < lo or kw >= hi or (crew_count(mate) == 0 and prole() != mate):
+		return true
+	return x < Train.car_x(kw) + Train.car_w(kw) if role == "pramugari" else x > Train.car_x(kw)
 
 
 ## Pramugari & pramugara berlebih (lebih dari 1 per 5 gerbong) dipulangkan.
@@ -1797,8 +2210,7 @@ func crew_max(role: String) -> int:
 
 func station_wagon(role: String) -> int:
 	## index gerbong (1..n) tempat kerja barista / koki, -1 kalau belum ada
-	var order: Array = ["makan"] if role == "barista" else ["restorasi", "makan"]
-	for want in order:
+	for want in ["restorasi", "makan"]:
 		for i in S.wagons.size():
 			if Train.kind_of(S.wagons[i]) == want:
 				return i + 1
@@ -1813,23 +2225,25 @@ func station_x(role: String) -> float:
 	if k == "makan":
 		var cx := Train.counter_x(wi)
 		return lerpf(cx.x, cx.y, 0.62 if role == "koki" else 0.3)
+	if k == "restorasi":
+		return Train.kitchen_x(wi, role)
 	return Train.post_x(wi, k)
 
 
 ## "" = langsung bisa diantar; "barista"/"koki" = perlu dibuat dulu di stasiun kerja
 func prep_role(item: String) -> String:
-	if true:
-		return ""                # barista & koki menyiapkan isi troli saat pelayan mengisi keranjang
-	for r in STATION_CREW:
-		if item in STATION_CREW[r] and crew_count(r) > 0 and station_wagon(r) > 0:
-			return r
+	# kru chef & barista menyiapkan isi troli saat pelayan mengisinya; kalau kamu yang jadi chef / barista,
+	# pesanan bagianmu kamu buat dulu di dapur, lalu pramugari mengantarnya
+	var r := prole()
+	if STATION_CREW.has(r) and item in STATION_CREW[r] and station_wagon(r) > 0:
+		return r
 	return ""
 
 
 func _idle_x(n: Npc) -> float:
 	var role: String = n.d.get("role", "")
 	if STATION_CREW.has(role):
-		return station_x(role) + randf_range(-25, 25)
+		return station_x(role) + randf_range(-12, 12)
 	var cd: Dictionary = D.CREW.get(role, {})
 	var post: String = cd.get("post", "")
 	for want in [post, "makan" if post == "restorasi" else ""]:
@@ -1844,13 +2258,18 @@ func _idle_x(n: Npc) -> float:
 
 func _cats(n: Npc) -> Array:
 	if n.kind == "player":
-		return D.CREW[prole()].cat
+		var c: Array = D.CREW[prole()].cat.duplicate()
+		for r in ["kebersihan", "keamanan", "kondektur", "medis", "teknisi"]:
+			if training(r):
+				for x in D.CREW[r].cat:
+					if not (x in c): c.append(x)
+		return c
 	return D.CREW[n.d.role].cat
 
 
 # ================================================================ karakter utama: peran & kontrol analog
 ## Peran yang bisa dimainkan (job desk sama dengan kru AI peran itu).
-const PLAY_ROLES := ["pramugari", "pramugara", "kondektur", "restorasi", "barista", "koki", "kebersihan", "keamanan", "teknisi", "bagasi", "medis", "tiket"]
+const PLAY_ROLES := ["pramugari", "kebersihan", "koki", "barista", "keamanan", "pramugara", "kondektur", "medis", "teknisi", "restorasi", "bagasi", "tiket"]
 var joy := 0.0                 # -1..1 dari joystick / A-D
 var cam_follow := true         # kamera menempel ke karakter utama
 var _manual_t := 0.0           # sesaat setelah digerakkan manual: pemain tidak mengambil tugas otomatis
@@ -1865,6 +2284,7 @@ func prole() -> String:
 func set_player_role(r: String) -> void:
 	S.prole = r
 	trim_hosts()
+	_ensure_staff()
 	if player and is_instance_valid(player):
 		_release(player)
 		player_q.clear()
@@ -1881,7 +2301,7 @@ func set_player_role(r: String) -> void:
 # ---------------------------------------------------------------- troli (benda terpisah dari karakter)
 func someone_say_test() -> void:
 	for c in crew:
-		if c.d.role == "barista": c.say("Gerbong makan aman?", 30)
+		if c.d.role == "barista": c.say("Dapur aman?", 30)
 
 
 func money_int() -> int:
@@ -2029,8 +2449,8 @@ func _bag_drop() -> void:
 
 
 func supply_wagon() -> int:
-	## Gerbong Makan (atau Restorasi) tempat mengisi keranjang; -1 kalau tidak ada
-	for k in ["makan", "restorasi"]:
+	## Gerbong Restorasi (atau Gerbong Makan) tempat mengisi keranjang; -1 kalau tidak ada
+	for k in ["restorasi", "makan"]:
 		for i in S.wagons.size():
 			if Train.kind_of(S.wagons[i]) == k:
 				return i + 1
@@ -2063,7 +2483,7 @@ func cart_cap(_n: Npc) -> int:
 ## Isi troli yang diatur pemain (dipakai juga oleh kru pelayan).
 func loadout() -> Dictionary:
 	if not S.has("loadout") or typeof(S.loadout) != TYPE_DICTIONARY or S.loadout.is_empty():
-		S.loadout = D.DEFAULT_LOADOUT.duplicate()
+		S.loadout = (D.DEFAULT_LOADOUT if int(S.lv) >= D.LV_DRINK else D.LOADOUT_LV3).duplicate()
 	return S.loadout
 
 
@@ -2122,6 +2542,7 @@ func player_can(j: Dictionary) -> bool:
 		"prep":
 			return STATION_CREW.has(r) and j.o.d.req in STATION_CREW[r]
 		"trash": return "clean" in cats
+		"ticket": return "ticket" in cats
 		"repair": return "repair" in cats
 		"kacau":
 			for c in D.KACAU[j.o.d.id].by:
@@ -2139,6 +2560,7 @@ func _who_can(j: Dictionary) -> String:
 			"greet", "guide", "call": ok = r in D.HOSTS
 			"req": ok = r in D.ITEMS[j.o.d.req].roles or (j.o.d.get("prep", "") == "ready" and r in ["pramugari", "pramugara", "restorasi"])
 			"trash": ok = "clean" in D.CREW[r].cat
+			"ticket": ok = "ticket" in D.CREW[r].cat
 			"repair": ok = "repair" in D.CREW[r].cat
 			"kacau":
 				for c in D.KACAU[j.o.d.id].by:
@@ -2179,10 +2601,10 @@ func action_hint() -> String:
 		return it.label
 	if j.is_empty():
 		if is_server(player) and _missing_cart_req(player):
-			return "Isi di Gerbong Makan"
+			return "Isi di Restorasi"
 		return ""
 	match j.t:
-		"order": return "Minta %s buatkan" % ("koki" if _maker(j.o.d.req) == "koki" else "barista")
+		"order": return "Minta %s buatkan" % ("chef" if _maker(j.o.d.req) == "koki" else "barista")
 		"restock": return "Isi keranjang"
 		"chat": return "Ngobrol"
 		"greet": return "Sapa penumpang"
@@ -2191,6 +2613,7 @@ func action_hint() -> String:
 		"req": return "Angkat koper" if j.o.d.req == "koper" else "Antar"
 		"prep": return "Buat " + D.ITEMS[j.o.d.req].name.to_lower()
 		"trash": return "Bersihkan"
+		"ticket": return "Cek tiket"
 		"repair": return "Perbaiki"
 		"kacau": return "Tangani"
 	return "Kerjakan"
@@ -2239,8 +2662,8 @@ func order_from_kitchen(p: Npc) -> void:
 		if is_instance_valid(c) and c.d.get("role", "") == who:
 			maker = c
 			break
-	var nm := (maker.nm if maker else ("Bu Sari" if who == "koki" else "Mas Bayu"))
-	player.say("%s, tolong buatkan %s ya!" % [("Bu" if who == "koki" else "Mas"), D.ITEMS[it].name.to_lower()])
+	var nm := (maker.nm if maker else ("Chef Rama" if who == "koki" else "Mas Bayu"))
+	player.say("%s, tolong buatkan %s ya!" % [("Chef" if who == "koki" else "Mas"), D.ITEMS[it].name.to_lower()])
 	toast("%s membuatkan %s…" % [nm, D.ITEMS[it].name.to_lower()])
 	if maker and not maker.busy:
 		maker.say("Siap, segera!")
@@ -2289,6 +2712,7 @@ func action_icon() -> Texture2D:
 		"guide": return Spr.icon("guide", 96)
 		"call": return Spr.icon("alert", 96)
 		"trash": return Spr.icon("broom", 96)
+		"ticket": return Spr.icon("tiket", 96)
 		"repair": return Spr.icon("wrench", 96)
 		"kacau": return Spr.icon("alert", 96)
 	return null
@@ -2349,6 +2773,8 @@ func _can_item(n: Npc, item: String, prep := "") -> bool:
 	var r: String = prole() if n.kind == "player" else n.d.role
 	if STATION_CREW.has(r):
 		return false
+	if n.kind == "player" and ((item == "obat" and training("medis")) or (item == "tiket" and training("kondektur"))):
+		return true
 	if prep == "ready" and r in ["pramugari", "pramugara", "restorasi"]:
 		return true
 	return r in D.ITEMS[item].roles
@@ -2363,18 +2789,16 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 	var bd := 1e9
 	var x := n.position.x
 	var role: String = prole() if n.kind == "player" else n.d.role
-	# barista & koki: hanya membuat pesanan di stasiun kerjanya
+	# barista & koki: membuat pesanan di stasiun kerjanya (pemain juga boleh mengerjakan tugas kru yang belum bergabung)
 	if STATION_CREW.has(role):
-		if station_wagon(role) < 0:
-			return {}
-		if manual and absf(station_x(role) - x) > reach:
-			return {}
 		var oldest: Npc = null
-		for p in passengers:
-			if p.d.req in STATION_CREW[role] and p.d.get("prep", "") == "need" and p.d.get("pby") == null and p.d.rby == null and p.d.state == "seated":
-				if oldest == null or float(p.d.rt) > float(oldest.d.rt):
-					oldest = p
-		return {} if oldest == null else {"t": "prep", "o": oldest}
+		if station_wagon(role) > 0 and not (manual and absf(station_x(role) - x) > reach):
+			for p in passengers:
+				if p.d.req in STATION_CREW[role] and p.d.get("prep", "") == "need" and p.d.get("pby") == null and p.d.rby == null and p.d.state == "seated":
+					if oldest == null or float(p.d.rt) > float(oldest.d.rt):
+						oldest = p
+		if oldest: return {"t": "prep", "o": oldest}
+		if n.kind != "player": return {}
 	if auto_s:
 		for p in passengers:
 			var pr: String = p.d.get("prep", "")
@@ -2391,14 +2815,6 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 				if dd < bd and dd <= reach and _in_zone(n, p.position.x):
 					bd = dd
 					best = {"t": "req", "o": p}
-	# ngobrol dengan penumpang (hanya saat kamu yang memilih)
-	if manual and n.kind == "player":
-		for p in passengers:
-			if p.d.state == "seated" and p.d.req == "" and float(p.d.get("chat_cd", 0.0)) <= 0:
-				var cx := absf(p.position.x - x)
-				if cx <= reach and cx * 3.0 < bd:
-					bd = cx * 3.0
-					best = {"t": "chat", "o": p}
 	# tugas pramugari/pramugara: sapa, tunjukkan kursi, panggil kru darurat
 	if role in D.HOSTS:
 		for p in passengers:
@@ -2412,12 +2828,12 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 				if px * 0.3 < bd:
 					bd = px * 0.3
 					best = {"t": "guide", "o": p}
-			if p.d.req == "obat" and not p.d.get("called", false) and p.d.get("cby") == null and p.d.state == "seated":
+			if p.d.req == "obat" and not training("medis") and not p.d.get("called", false) and p.d.get("cby") == null and p.d.state == "seated":
 				if px * 0.4 < bd:
 					bd = px * 0.4
 					best = {"t": "call", "o": p}
 		for k in kacau:
-			if not k.d.caught and k.d.claim == null and not k.d.get("called", false) and k.d.get("cby") == null and k.d.get("seen", true):
+			if not training("keamanan") and not k.d.caught and k.d.claim == null and not k.d.get("called", false) and k.d.get("cby") == null and k.d.get("seen", true):
 				var kx := absf(k.position.x - x)
 				if kx <= reach and _in_zone(n, k.position.x) and kx * 0.6 < bd:
 					bd = kx * 0.6
@@ -2439,6 +2855,14 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 				if dd2 < bd and absf(t.x - x) <= reach and _in_zone(n, t.x):
 					bd = dd2
 					best = {"t": "trash", "o": t}
+	# periksa tiket selama perjalanan
+	if "ticket" in cats and int(S.lv) >= D.LV_TICKET and S.phase == "run" and auto_s:
+		for p in passengers:
+			if p.d.state == "seated" and not p.d.get("tix", false) and p.d.get("tby") == null:
+				var tx2 := absf(p.position.x - x)
+				if tx2 <= reach and tx2 * 1.5 < bd:
+					bd = tx2 * 1.5
+					best = {"t": "ticket", "o": p}
 	if n.kind != "player" or manual:
 		for k in kacau:
 			if k.d.claim == null and not k.d.caught:
@@ -2457,6 +2881,14 @@ func _find_job(n: Npc, manual := false, reach := 1e9) -> Dictionary:
 					if d4 < bd and d4 <= reach and _in_zone(n, dd.x):
 						bd = d4
 						best = {"t": "repair", "o": dd}
+	# ngobrol hanya kalau tidak ada tugas lain di dekatmu
+	if best.is_empty() and manual and n.kind == "player":
+		for p in passengers:
+			if p.d.state == "seated" and p.d.req == "" and float(p.d.get("chat_cd", 0.0)) <= 0:
+				var cx := absf(p.position.x - x)
+				if cx <= reach and cx < bd:
+					bd = cx
+					best = {"t": "chat", "o": p}
 	return best
 
 
@@ -2473,6 +2905,7 @@ func _job_valid(j: Dictionary) -> bool:
 		"req": return is_instance_valid(j.o) and j.o.d.req != "" and j.o.d.state == "seated"
 		"prep": return is_instance_valid(j.o) and j.o.d.req != "" and j.o.d.state == "seated" and j.o.d.get("prep", "") == "need"
 		"trash": return trash.has(j.o)
+		"ticket": return is_instance_valid(j.o) and passengers.has(j.o) and j.o.d.state == "seated" and not j.o.d.get("tix", false)
 		"kacau": return is_instance_valid(j.o) and kacau.has(j.o)
 		"repair": return dmg.has(j.o)
 	return false
@@ -2486,6 +2919,7 @@ func _claim(j: Dictionary, n: Npc) -> void:
 		"req": j.o.d.rby = n
 		"prep": j.o.d.pby = n
 		"trash": j.o.claim = n
+		"ticket": j.o.d.tby = n
 		"kacau": j.o.d.claim = n
 		"repair": j.o.claim = n
 
@@ -2496,8 +2930,8 @@ func _release(n: Npc) -> void:
 	var j: Dictionary = n.job
 	if _job_valid(j):
 		match j.t:
-			"greet", "guide", "call":
-				var key: String = {"greet": "gby", "guide": "guby", "call": "cby"}[j.t]
+			"greet", "guide", "call", "ticket":
+				var key: String = {"greet": "gby", "guide": "guby", "call": "cby", "ticket": "tby"}[j.t]
 				if j.o.d.get(key) == n: j.o.d[key] = null
 			"req":
 				if j.o.d.rby == n: j.o.d.rby = null
@@ -2517,7 +2951,7 @@ func _job_x(j: Dictionary, n: Npc) -> float:
 	var tx := 0.0
 	match j.t:
 		"restock": tx = supply_x()
-		"greet", "guide", "call", "chat": tx = j.o.position.x + (70.0 if n.position.x > j.o.position.x else -70.0)
+		"greet", "guide", "call", "chat", "ticket": tx = j.o.position.x + (70.0 if n.position.x > j.o.position.x else -70.0)
 		"req": tx = j.o.position.x + (50.0 if n.position.x > j.o.position.x else -50.0)
 		"prep": tx = station_x(n.d.role)
 		"trash": tx = j.o.x + (40.0 if n.position.x > j.o.x else -40.0)
@@ -2533,6 +2967,7 @@ func _job_dur(j: Dictionary, n: Npc) -> float:
 	match j.t:
 		"restock": return 1.6 if pl else 2.0
 		"greet": return 0.9
+		"ticket": return 1.1
 		"chat": return 2.8
 		"guide": return 1.2
 		"call": return 1.0
@@ -2578,6 +3013,7 @@ func _start_job(n: Npc, j: Dictionary) -> void:
 			for c in crew:
 				if STATION_CREW.has(c.d.role) and not c.busy and not c.is_moving():
 					c.work(_job_dur(j, n), func(): pass)          # barista / koki menyiapkan pesanan
+		if j.t == "ticket" and randf() < 0.5: n.say("Permisi, tiketnya?", 1.2)
 		if j.t == "chat":
 			var line: Array = D.CHAT_PLAYER.pick_random()
 			n.say(line[0], 1.6)
@@ -2585,7 +3021,7 @@ func _start_job(n: Npc, j: Dictionary) -> void:
 			get_tree().create_timer(1.3).timeout.connect(func():
 				if is_instance_valid(n): n.say_t = 0.0
 				if is_instance_valid(op): op.say(line[1], 2.2))
-		var o_x: float = j.o.position.x if j.t in ["req", "kacau", "greet", "guide", "call", "chat"] else (n.position.x + 1.0 if j.t in ["prep", "restock"] else j.o.x)
+		var o_x: float = j.o.position.x if j.t in ["req", "kacau", "greet", "guide", "call", "chat", "ticket"] else (n.position.x + 1.0 if j.t in ["prep", "restock"] else j.o.x)
 		n.facing = 1 if o_x > n.position.x else -1
 		n.face = "angry" if j.t == "kacau" else "happy"
 		if j.t == "guide" and is_instance_valid(j.o): j.o.path.clear()
@@ -2618,7 +3054,24 @@ func _finish(n: Npc, j: Dictionary) -> void:
 			lp.d.mood = clampf(float(lp.d.mood) + 6, 0, 100)
 			float_text(lp.global_position + Vector2(0, -230), "Kursi Anda di sana", D.C_GREEN)
 			add_xp(2)
+			mission("guide")
 			_go_seat(lp)
+		"ticket":
+			var tp: Npc = j.o
+			tp.d.tix = true
+			tp.d.tby = null
+			if tp.d.get("gelap", false):
+				tp.d.gelap = false
+				var tf2: float = float(D.tier_info(S.wagons[int(tp.d.wi) - 1]).fare) * maxi(1, int(tp.d.legs)) + 15000.0
+				tp.say("Maaf, saya belum beli tiket...", 2.4)
+				tp.d.mood = clampf(float(tp.d.mood) - 6, 0, 100)
+				earn(tf2, tp.position + Vector2(0, -230))
+				banner("Penumpang gelap! %s membayar tiket + denda" % tp.nm)
+				add_xp(3)
+			else:
+				float_text(tp.global_position + Vector2(0, -230), "Tiket sah", D.C_GREEN)
+				add_xp(1)
+			mission("ticket")
 		"call":
 			var o: Npc = j.o
 			o.d.cby = null
@@ -2675,6 +3128,7 @@ func _finish(n: Npc, j: Dictionary) -> void:
 			j.o.node.queue_free()
 			trash.erase(j.o)
 			add_xp(1)
+			mission("clean")
 		"kacau":
 			var k: Npc = j.o
 			var kd: Dictionary = D.KACAU[k.d.id]
@@ -2683,9 +3137,12 @@ func _finish(n: Npc, j: Dictionary) -> void:
 			S.stats.caught += 1
 			add_xp(10 + int(kd.lv))
 			banner("%s ditangani %s!" % [kd.name, who])
+			mission("catch")
 			_kacau_leave(k, true)
 		"repair":
 			dmg.erase(j.o)
+			mission("repair")
+			if j.o.get("lamp", false): S.lights_off[str(int(j.o.wi))] = false
 			if j.o.sab:
 				S.sab = maxi(0, int(S.sab) - 1)
 			add_xp(4)
@@ -2701,7 +3158,8 @@ func _serve_done(p: Npc, it: String, who: String) -> void:
 		if float(S.min) - _combo_last <= 30.0: _combo += 1
 		else: _combo = 1
 		_combo_last = float(S.min)
-		if _combo >= 2:
+		if _combo >= 3 and int(S.lv) >= D.LV_DRINK: mission("combo3")
+		if _combo >= 2 and int(S.lv) >= D.LV_DRINK:
 			var tip := float(D.ITEMS[it].price) * 0.15 * mini(_combo - 1, 6)
 			earn(roundf(tip / 500.0) * 500.0, p.position + Vector2(0, -300), false)
 			float_text(p.global_position + Vector2(0, -320), "Combo x%d!" % _combo, D.C_ORANGE)
@@ -2719,7 +3177,9 @@ func _serve_done(p: Npc, it: String, who: String) -> void:
 		p.d.tbl_until = float(S.min) + randf_range(35, 60)
 	if it == "koper":
 		p.d.bag_up = true
+	if it in D.MEALS: mission("meal")
 	if it == "obat":
+		mission("heal")
 		p.d.sick = false
 		if has_wagon("penolong"): p.d.mood = clampf(p.d.mood + 10, 0, 100)
 	_clear_req(p)
@@ -2735,6 +3195,10 @@ func _tick_workers() -> void:
 		if n.d.role == "masinis" or n.busy or n.dead:
 			continue
 		var j := _find_job(n)
+		if j.is_empty() and n.d.role in D.HOSTS:
+			_help = true
+			j = _find_job(n)
+			_help = false
 		if not j.is_empty():
 			_start_job(n, j)
 		elif not n.is_moving():
@@ -2755,7 +3219,7 @@ func _tick_workers() -> void:
 		var j3 := _find_job(player)
 		if not j3.is_empty():
 			var jt: String = j3.t
-			var serve_t: bool = jt in ["req", "restock", "greet", "guide", "call", "prep"]
+			var serve_t: bool = jt in ["req", "restock", "greet", "guide", "call", "prep", "ticket"]
 			if (serve_t and S.auto_serve) or (jt in ["trash", "repair"] and S.auto_clean):
 				_start_job(player, j3)
 
@@ -2770,6 +3234,7 @@ func _claimed_by_other(j: Dictionary, n: Npc) -> bool:
 			c = j.o.d.rby
 			if c == null: c = j.o.d.get("pby")
 		"trash": c = j.o.claim
+		"ticket": c = j.o.d.get("tby")
 		"kacau": c = j.o.d.claim
 		"repair": c = j.o.claim
 	return c != null and c != n and is_instance_valid(c)
@@ -2777,7 +3242,7 @@ func _claimed_by_other(j: Dictionary, n: Npc) -> bool:
 
 func player_do(j: Dictionary) -> void:
 	# pramugari tidak mengobati / menangkap sendiri: memanggil kru yang tepat
-	if prole() in D.HOSTS and ((j.t == "req" and j.o.d.req == "obat") or j.t == "kacau"):
+	if prole() in D.HOSTS and ((j.t == "req" and j.o.d.req == "obat" and not training("medis")) or (j.t == "kacau" and not training("keamanan"))):
 		if not j.o.d.get("called", false):
 			j = {"t": "call", "o": j.o}
 	if not player_can(j):
@@ -2794,12 +3259,12 @@ func player_do(j: Dictionary) -> void:
 	if j.t == "req" and j.o.d.get("prep", "") == "need":
 		j.o.d.prep = ""                # kamu membuatnya sendiri
 	for q in player_q:
-		if q.get("o") == j.get("o") and q.t == j.t:
+		if q.t == j.t and is_same(q.get("o"), j.get("o")):
 			return
-	if player.busy and player.job.get("o") == j.o:
+	if player.busy and is_same(player.job.get("o"), j.o):
 		return
 	if j.t == "req" and j.o.d.req in D.MEALS and not has_food():
-		toast("Butuh Gerbong Makan / Restorasi")
+		toast("Butuh Gerbong Restorasi")
 		return
 	if player_q.size() >= 6:
 		toast("Antrean tugasmu penuh")
@@ -2811,12 +3276,13 @@ func player_do(j: Dictionary) -> void:
 		if int(loadout().get(j.o.d.req, 0)) == 0:
 			toast("%s tidak ada di menu troli — atur di tombol Menu Troli" % D.ITEMS[j.o.d.req].name)
 			return
-		toast("Ambil %s dulu di Gerbong Makan" % D.ITEMS[j.o.d.req].name.to_lower())
+		toast("Ambil %s dulu di Gerbong Restorasi" % D.ITEMS[j.o.d.req].name.to_lower())
 		var has_rs := false
 		for q in player_q:
 			if q.t == "restock": has_rs = true
 		if not has_rs:
 			player_q.append({"t": "restock"})
+	player_q.append(j)
 	_claim(j, player)
 	if j.t == "kacau":
 		j.o.busy = true
@@ -2850,10 +3316,15 @@ func buy_wagon(type: String, tier := "eko") -> void:
 	var w := {"type": type, "lvl": 1}
 	if type == "penumpang": w.tier = tier
 	S.wagons.append(w)
+	arrange_wagons()
 	_rebuild_lights()
-	banner("%s dipasang di ujung kereta!" % D.wagon_name(w))
+	var at_i := 1
+	for i in S.wagons.size():
+		if is_same(S.wagons[i], w): at_i = i + 1
+	banner("%s dipasang di urutan ke-%d!" % [D.wagon_name(w), at_i])
 	add_xp(20)
-	cam.position.x = Train.car_x(S.wagons.size()) + Train.car_w(S.wagons.size()) / 2
+	cam_follow = false
+	cam.position.x = Train.car_x(at_i) + Train.car_w(at_i) / 2
 	_clamp_cam()
 	save()
 
@@ -2898,6 +3369,7 @@ func upgrade_wagon(idx: int) -> void:
 		Decor.of(w)
 		Decor.touch()
 		_reseat(wi)
+		arrange_wagons()           # Bisnis ke atas pindah ke belakang Gerbong Restorasi
 		banner("Gerbong di-upgrade ke %s!" % td.name)
 		add_xp(25)
 	else:
@@ -2950,7 +3422,7 @@ func sell_wagon(idx: int) -> void:
 		for w2 in S.wagons:
 			if w2.type in ["makan", "restorasi"]: n_sup += 1
 		if n_sup <= 1:
-			toast("Gerbong Makan wajib ada: tempat mengisi keranjang makanan & minuman")
+			toast("Gerbong Restorasi wajib ada: tempat mengisi keranjang makanan & minuman")
 			return
 	if Decor.key_w(w) != "":
 		for it in Decor.of(w).items: decor_store(it[0])       # hiasannya tidak ikut terjual
@@ -2979,6 +3451,10 @@ func sell_wagon(idx: int) -> void:
 		var a := int(parts[0])
 		occ["%d:%s" % [a - 1 if a > wi else a, parts[1]]] = seat_occ[k]
 	seat_occ = occ
+	var lo2 := {}
+	for k in S.get("lights_off", {}):
+		if int(k) != wi: lo2[str(int(k) - (1 if int(k) > wi else 0))] = S.lights_off[k]
+	S.lights_off = lo2
 	for n in passengers + kacau + crew + [player]:
 		if not is_instance_valid(n): continue
 		if n.d.get("wi", -1) > wi:
@@ -3147,7 +3623,7 @@ func near_interact() -> Dictionary:
 		if is_instance_valid(pr) and pr.holder == null and not pr.flying and absf(pr.position.x - x) < bd:
 			bd = absf(pr.position.x - x)
 			best = {"t": "pick", "o": pr, "label": "Angkat " + PropNode.NAMES.get(pr.kind, "barang"), "x": pr.position.x, "y": pr.position.y - 80}
-	for i in range(0, S.wagons.size() + 1):
+	for i in range(0, S.wagons.size() + 1 if int(S.lv) >= D.LV_TRASH else 0):
 		for px in Train.plants(i):
 			if absf(px - x) < bd:
 				bd = absf(px - x)
@@ -3161,7 +3637,7 @@ func near_interact() -> Dictionary:
 			best = {"t": "door", "i": i, "label": ("Buka pintu" if door_closed(i) else "Tutup pintu"), "x": gx, "y": D.CAR_TOP + 160}
 	for i in range(1, S.wagons.size() + 1):
 		var sx := Train.car_x(i) + 110.0
-		if absf(sx - x) < bd:
+		if absf(sx - x) < bd and not lamp_broken(i):
 			bd = absf(sx - x)
 			best = {"t": "light", "i": i, "label": ("Nyalakan lampu" if light_off(i) else "Matikan lampu"), "x": sx, "y": D.CAR_TOP + 230}
 	var wi := wagon_at_x(x)
@@ -3325,6 +3801,7 @@ func hit_npc(n: Npc, pw: float) -> void:
 			S.stats.caught += 1
 			add_xp(6)
 			banner("%s diusir dengan paksa!" % kd.name)
+			mission("catch")
 			_kacau_leave(n, true)
 		else:
 			n.say("Aduh!", 1.2)
@@ -3401,13 +3878,17 @@ var _combo_last := -1e9
 
 
 func trip_target() -> float:
-	return 60000.0 + 25000.0 * float(S.lv)
+	return 60000.0 + 25000.0 * float(S.lv)            # dipakai mulai Level 3 (sebelumnya belum ada pesanan)
 
 
 func _trip_result() -> void:
+	if int(S.lv) < D.LV_FOOD:
+		S.leg_earn = 0.0
+		return
 	var got := float(S.get("leg_earn", 0.0))
 	var t := trip_target()
 	var stars := 3 if got >= t * 1.5 else (2 if got >= t else (1 if got >= t * 0.5 else 0))
+	if stars >= 2: mission("star2")
 	if stars > 0:
 		var bonus := 10000.0 * stars
 		S.money += bonus
@@ -3419,7 +3900,7 @@ func _trip_result() -> void:
 
 func ui_trip(stars: int, got: float, t: float, bonus: float) -> void:
 	var st := "Bintang %d/3" % stars
-	if ui:
+	if ui and not _args.has("nointro"):
 		ui.popup("Perjalanan Selesai", "Pendapatan %s dari target %s\n%s%s" % [D.rp(got), D.rp(t), st, ("  ·  Bonus " + D.rp(bonus)) if bonus > 0 else "  ·  Coba lagi di perjalanan berikutnya!"])
 
 
@@ -3792,7 +4273,7 @@ func _demo() -> void:
 		var w := {"type": t[0], "lvl": 1}
 		if t[0] == "penumpang": w.tier = t[1]
 		S.wagons.append(w)
-	S.wagons[1].tier = "luxury"
+	S.wagons[0].tier = "luxury"
 	for r in ["pramugari", "kebersihan", "keamanan", "barista", "koki", "kondektur", "teknisi"]:
 		var c := {"role": r, "name": "Demo", "look": Spr.random_look(r)}
 		S.crew.append(c)

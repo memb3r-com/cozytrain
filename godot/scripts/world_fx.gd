@@ -24,6 +24,13 @@ func _draw() -> void:
 	for i in range(1, n + 1):
 		if g.light_off(i):
 			draw_rect(Rect2(Train.car_x(i) + 20, D.CAR_TOP + 10, Train.car_w(i) - 40, D.CAR_BOT - D.CAR_TOP - 10), Color(0.06, 0.07, 0.16, 0.5))
+	# lampu padam: ikon kunci pas di tempat yang harus diperbaiki
+	for d in g.dmg:
+		if d.get("lamp", false):
+			var q := Vector2(d.x, D.CAR_TOP + 250 + 5 * sin(Time.get_ticks_msec() / 300.0))
+			draw_circle(q, 34, Color("fff8e8"))
+			draw_arc(q, 34, 0, TAU, 32, D.C_LINE, 4)
+			draw_texture_rect(Spr.icon("wrench", 96), Rect2(q - Vector2(24, 24), Vector2(48, 48)), false)
 	# penanda benda yang bisa diajak berinteraksi di dekatmu
 	var it: Dictionary = g.near_interact()
 	if not it.is_empty() and it.has("x"):

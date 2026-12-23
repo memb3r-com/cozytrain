@@ -1,7 +1,7 @@
 extends Node2D
 ## Dekorasi semua gerbong sebagai node terpisah per gerbong. Digambar sekali lalu disimpan mesin;
 ## hanya digambar ulang kalau ada yang berubah (Decor.touch), jadi tidak membebani HP tiap frame.
-var part := "back"            # "back" = di belakang orang, "konter" = item di depan bar Gerbong Makan
+var part := "back"            # "back" = di belakang orang, "konter" = item di depan konter dapur
 var _rev := -1
 
 
@@ -11,7 +11,7 @@ class Car extends Node2D:
 
 	func _draw() -> void:
 		var k := Decor.key(i)
-		if k == "" or (part == "konter" and k != "makan"): return
+		if k == "" or (part == "konter" and not Train.COUNTERS.has(k)): return
 		if not Train.WART.has(k): Train._load_wart()
 		Decor.draw(self, i, k, part)
 

@@ -401,15 +401,14 @@ func _fx(dt: float) -> void:
 		_refresh()
 
 
-## Barista & koki berdiri di balik konter Gerbong Makan (kakinya tertutup konter).
+## Barista & koki berdiri di balik konter dapur (kakinya tertutup konter).
 func _behind_counter() -> void:
 	if kind != "crew" or g == null or not g.STATION_CREW.has(d.get("role", "")):
 		return
 	var wi: int = g.station_wagon(d.role)
-	if wi < 0 or Train.kind_of(g.S.wagons[wi - 1]) != "makan":
+	if wi < 0 or not Train.COUNTERS.has(Train.art_key(wi)):
 		return
-	var cx := Train.counter_x(wi)
-	if position.x > cx.x and position.x < cx.y:
+	if Train.behind_counter(wi, position.x):
 		pivot.position.y += Train.counter_floor_y(wi) - position.y
 		z_index = 1
 	else:
