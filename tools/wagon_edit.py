@@ -167,9 +167,6 @@ ov[:, :, 3] = np.minimum(ov[:, :, 3], alpha)
 Image.fromarray(ov, "RGBA").save(os.path.join(W, "makan_konter.png"))
 print("konter")
 
-# barang bawaan di atas meja dihapus (game menggambar pesanan penumpang di meja)
-import subprocess, sys as _sys
-subprocess.run([_sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "clear_tables.py")], check=True)
-
-# anak tangga di ujung gerbong dihapus: lantai datar
-subprocess.run([_sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "remove_steps.py")], check=True)
+# fitur Decor: gerbong dikosongkan, itemnya dipotong terpisah
+for t in ("decor_shell.py", "decor_items.py"):
+	subprocess.run([sys.executable, os.path.join(ROOT, "tools", t)], check=True)

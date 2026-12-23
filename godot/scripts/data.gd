@@ -214,13 +214,13 @@ const KACAU := {
 	"perusuh": {"name": "Perusuh", "lv": 6, "by": ["kacau"], "hard": 5.0, "fx": "damage", "fine": 40000, "desc": "Membuat onar & merusak kursi."},
 	"pemabuk": {"name": "Pemabuk", "lv": 4, "by": ["kacau", "medic"], "hard": 3.5, "fx": "vomit", "fine": 15000, "desc": "Sempoyongan, muntah di lorong."},
 	"ribut": {"name": "Pembuat Keributan", "lv": 2, "by": ["kacau"], "hard": 2.5, "fx": "noise", "fine": 10000, "desc": "Bertelepon keras & berdebat dengan penumpang."},
-	"vandalis": {"name": "Vandalis", "lv": 2, "by": ["kacau"], "hard": 3.0, "fx": "damage", "fine": 30000, "desc": "Mencoret dinding gerbong. Perlu teknisi untuk memperbaiki."},
+	"vandalis": {"name": "Vandalis", "lv": 2, "by": ["kacau"], "hard": 3.0, "fx": "damage", "fine": 30000, "fix": "teknisi", "desc": "Mencoret dinding gerbong. Tangkap pelakunya, lalu bersihkan coretannya."},
 	"maling_koper": {"name": "Pencuri Bagasi", "lv": 5, "by": ["kacau_bagasi", "kacau"], "hard": 3.5, "fx": "steal_lug", "fine": 35000, "desc": "Mengincar koper di rak & gerbong bagasi."},
 	"selundup": {"name": "Penyelundup Barang", "lv": 7, "by": ["kacau_bagasi", "kacau"], "hard": 3.5, "fx": "none", "fine": 60000, "desc": "Menyembunyikan barang selundupan. Tangkap untuk hadiah besar."},
 	"tiket_palsu": {"name": "Pemalsu Tiket", "lv": 4, "by": ["kacau_tiket"], "hard": 3.0, "fx": "fake", "fine": 30000, "desc": "Menjual tiket palsu ke penumpang lain."},
 	"petugas_palsu": {"name": "Kru Gadungan", "lv": 3, "by": ["kacau", "kacau_tiket"], "hard": 4.0, "fx": "steal", "fine": 45000, "desc": "Menyamar jadi kru dan menagih 'biaya tambahan'."},
 	"terlarang": {"name": "Pembawa Barang Terlarang", "lv": 9, "by": ["kacau", "kacau_bagasi"], "hard": 4.0, "fx": "none", "fine": 70000, "desc": "Membawa barang berbahaya. Semua penumpang cemas."},
-	"sabotase": {"name": "Pelaku Sabotase", "lv": 4, "by": ["kacau"], "hard": 6.0, "fx": "sabotage", "fine": 100000, "desc": "Merusak sambungan gerbong. Kereta melambat & butuh teknisi."},
+	"sabotase": {"name": "Pelaku Sabotase", "lv": 4, "by": ["kacau"], "hard": 6.0, "fx": "sabotage", "fine": 100000, "fix": "teknisi", "desc": "Merusak sambungan gerbong sampai kereta melambat. Tangkap pelakunya, lalu perbaiki kerusakannya."},
 }
 ## pengacau aktif sekarang: 4 jenis berilustrasi (assets/chars/kacau_<id>)
 const KACAU_ORDER := ["pencopet", "vandalis", "petugas_palsu", "sabotase"]

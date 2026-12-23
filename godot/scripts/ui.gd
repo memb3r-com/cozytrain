@@ -42,6 +42,8 @@ var tray_ghost: TextureRect
 const TrayCard := preload("res://scripts/tray_card.gd")
 var _act_t := 0.0
 const JoyDraw := preload("res://scripts/joystick.gd")
+const DecorUi := preload("res://scripts/decor_ui.gd")
+var decor: Control = null
 
 
 ## Di iPhone landscape layar dipakai penuh (viewport-fit=cover), jadi HUD digeser menjauhi notch.
@@ -322,7 +324,7 @@ func _build_nav() -> void:
 	hb.add_theme_constant_override("separation", 14)
 	hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hb)
-	var items := [["serve", "Layani", D.C_GREEN], ["clean", "Bersih", D.C_BLUE], ["crew", "Kru", D.C_ORANGE], ["up", "Upgrade", D.C_YELLOW], ["wagon", "Gerbong", D.C_CREAM]]
+	var items := [["serve", "Layani", D.C_GREEN], ["clean", "Bersih", D.C_BLUE], ["crew", "Kru", D.C_ORANGE], ["up", "Upgrade", D.C_YELLOW], ["wagon", "Gerbong", D.C_CREAM], ["decor", "Decor", D.C_PINK]]
 	for it in items:
 		var id: String = it[0]
 		var b := btn(it[1], it[2], func(): _nav(id), false, 26)
@@ -592,6 +594,24 @@ func _nav(id: String) -> void:
 		"crew": open_sheet("crew")
 		"up": open_sheet("upgrade")
 		"wagon": open_sheet("wagons")
+		"decor": open_decor()
+
+
+## Mode hias gerbong. idx = gerbong ke- (mulai 1); 0 = gerbong tempat kamera berada.
+func open_decor(idx := 0) -> void:
+	if decor: return
+	close_sheet()
+	if tray: close_tray()
+	run_held = false
+	if idx <= 0:
+		idx = 1
+		for i in range(1, g.S.wagons.size() + 1):
+			if g.cam.position.x > Train.car_x(i): idx = i
+	decor = DecorUi.new()
+	decor.g = g
+	decor.ui = self
+	add_child(decor)
+	decor.open(idx)
 
 
 func _nav_style() -> void:
@@ -956,6 +976,9 @@ func _wagon_row(list: VBoxContainer, i: int) -> void:
 				_reopen()))
 		else:
 			right.append(lbl("Level maks", 22))
+	if Decor.key(i + 1) != "":
+		desc += "\nDekorasi: kenyamanan +%d" % Decor.cozy(w)
+		right.append(btn("Decor", D.C_ORANGE, func(): open_decor(i + 1), false, 22))
 	right.append(btn("Lihat", D.C_BLUE, func():
 		close_sheet()
 		g.cam.position.x = Train.car_x(i + 1) + Train.car_w(i + 1) / 2
@@ -1279,7 +1302,8 @@ func kacau_intro(id: String) -> void:
 	sep.custom_minimum_size = Vector2(0, 3)
 	vb.add_child(sep)
 	vb.add_child(lbl("Cara menangani", 26, Color("a0522d")))
-	var how := lbl("Ketuk tanda ! di atas kepalanya untuk menangani sendiri, atau rekrut:", 24, D.C_TEXT, true)
+	if kd.has("fix"): roles.append(kd.fix)
+	var how := lbl("Ketuk tanda ! di atas kepalanya untuk menangkapnya sendiri, atau rekrut:", 24, D.C_TEXT, true)
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vb.add_child(how)
 	var chips := HFlowContainer.new()
@@ -1301,9 +1325,13 @@ func kacau_intro(id: String) -> void:
 		ft.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ft.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ch.add_child(ft)
-		var cl := lbl(D.CREW[r].name, 22)
-		cl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		ch.add_child(cl)
+		# pengacau yang merusak gerbong: jelas siapa yang menangkap & siapa yang memperbaiki
+		var tv := VBoxContainer.new()
+		tv.alignment = BoxContainer.ALIGNMENT_CENTER
+		tv.add_theme_constant_override("separation", -4)
+		tv.add_child(lbl(D.CREW[r].name, 22))
+		if kd.has("fix"): tv.add_child(lbl("memperbaiki" if r == kd.fix else "menangkap", 18, Color("7a6050"), true))
+		ch.add_child(tv)
 		chips.add_child(chip)
 	var was_paused: bool = g.paused
 	g.paused = true

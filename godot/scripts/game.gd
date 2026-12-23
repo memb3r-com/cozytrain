@@ -236,6 +236,81 @@ func _ready() -> void:
 		someone_say_test()
 	if _args.has("propdbg"):
 		for pr in props: print("PROP ", pr.kind, " ", pr.position)
+	if _args.has("decortest"):
+		# foto mode Decor + uji: pasang, geser, tarik dari kartu, simpan, ganti kursi, susunan awal
+		await get_tree().create_timer(2.0).timeout
+		S.money = 900000.0
+		S.lv = 7
+		var shot := func(nm: String):
+			await get_tree().create_timer(0.25).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("/tmp/v/decor_%s.png" % nm)
+		for wn in S.wagons: Decor.of(wn)
+		for extra in str(_args.decortest).split(","):
+			if extra == "sleeper" or extra == "restorasi" or extra == "panoramic": S.wagons.append({"type": extra, "lvl": 1})
+			elif extra != "eko" and extra != "true": S.wagons.append({"type": "penumpang", "tier": extra, "lvl": 1})
+		ui.open_decor(2)
+		var du = ui.decor
+		await shot.call("eko")
+		var click := func(p: Vector2, q: Vector2):
+			for st in [[p, true], [q, false]]:
+				if not st[1]:
+					for f in range(1, 9):
+						var mm := InputEventMouseMotion.new()
+						mm.position = _to_root(p.lerp(q, f / 8.0))
+						mm.global_position = mm.position
+						mm.relative = (q - p) / 8.0
+						mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+						Input.parse_input_event(mm)
+						await get_tree().process_frame
+				var e := InputEventMouseButton.new()
+				e.button_index = MOUSE_BUTTON_LEFT
+				e.pressed = st[1]
+				e.position = _to_root(st[0])
+				e.global_position = e.position
+				Input.parse_input_event(e)
+				await get_tree().process_frame
+		var its: Array = Decor.of(S.wagons[1]).items
+		var pl: Array = its[-1]
+		var p0: Vector2 = du._to_scr(Decor.rect(pl).get_center())
+		await click.call(p0, p0 + Vector2(500, 10))
+		print("DECOR geser ", 132, " -> ", pl[1], " y ", pl[2])
+		await shot.call("geser")
+		du.cat = "tanaman"
+		du.refresh()
+		await get_tree().create_timer(0.2).timeout
+		var c0: Control = du.cards.get_child(4)
+		var n0 := its.size()
+		var cc := c0.get_global_rect().get_center()
+		await click.call(cc, cc)
+		print("DECOR ketuk kartu: ", n0, " -> ", its.size(), " ", its[-1], " uang ", S.money)
+		await get_tree().create_timer(0.2).timeout
+		cc = du.cards.get_child(6).get_global_rect().get_center()
+		await click.call(cc, Vector2(cc.x - 100, 560))
+		print("DECOR tarik kartu: ", its.size(), " ", its[-1], " uang ", S.money)
+		await shot.call("tarik")
+		du._store()
+		print("DECOR simpan: ", its.size(), " gudang ", S.decor_inv)
+		await get_tree().create_timer(0.2).timeout
+		var sx: int = du.sc.scroll_horizontal
+		cc = du.cards.get_child(4).get_global_rect().get_center()
+		await click.call(cc, cc - Vector2(400, 0))
+		print("DECOR gulir ", sx, " -> ", du.sc.scroll_horizontal)
+		du.cat = "kursi"
+		du._style("biru")
+		du.cat = "meja"
+		du._style("putih")
+		await shot.call("gaya")
+		du._reset()
+		print("DECOR awal: ", Decor.of(S.wagons[1]).items.size(), " kursi ", Decor.of(S.wagons[1]).seat, " gudang ", S.decor_inv)
+		for i in range(1, S.wagons.size() + 1):
+			if i == 2 or Decor.key(i) == "": continue
+			du.go_wagon(i, true)
+			await shot.call("w%d" % i)
+		du.close()
+		await shot.call("tutup")
+		print("DECOR json ", JSON.parse_string(JSON.stringify(S)).wagons[1].decor.items.size(), " jeda ", paused, " ui ", ui.root.visible)
+		get_tree().quit()
 	if _args.has("introtest"):
 		await get_tree().create_timer(3.0).timeout
 		ui.kacau_intro(str(_args.introtest))
@@ -428,12 +503,17 @@ func _build_scene() -> void:
 	root = Node2D.new()
 	add_child(root)
 	tb = _layer("back", 0)
+	var dl := DecorLayer.new()
+	tb.add_child(dl)
 	var ti := Node2D.new()
 	ti.set_script(preload("res://scripts/table_items.gd"))
 	ti.g = self
 	ti.z_index = 0
 	root.add_child(ti)
 	tm = _layer("mid", 2)
+	var dk := DecorLayer.new()
+	dk.part = "konter"
+	tm.add_child(dk)
 	tf = _layer("front", 5)
 	plat_node = Node2D.new()
 	plat_node.set_script(GroundDraw)
@@ -1077,7 +1157,7 @@ func board(p: Npc, wi: int) -> void:
 	if p.d.lug and has_wagon("bagasi"):
 		fare += D.WAGONS.bagasi.per_lug
 	p.d.fare = fare
-	p.d.mood = clampf(60.0 + info.comfort + (15.0 if p.d.want == w.type and p.d.want != "" else 0.0), 10, 100)
+	p.d.mood = clampf(60.0 + info.comfort + Decor.cozy(w) + (15.0 if p.d.want == w.type and p.d.want != "" else 0.0), 10, 100)
 	earn(fare, p.position + Vector2(0, -200))
 	S.stats.pass += 1
 	add_xp(2 + _rank_of_wagon(w))
@@ -2811,7 +2891,12 @@ func upgrade_wagon(idx: int) -> void:
 			return
 		if not spend(td.up):
 			return
+		# kelas baru datang dengan perabotnya; hiasan lama masuk gudang
+		for it in Decor.of(w).items: decor_store(it[0])
 		w.tier = nt
+		w.erase("decor")
+		Decor.of(w)
+		Decor.touch()
 		_reseat(wi)
 		banner("Gerbong di-upgrade ke %s!" % td.name)
 		add_xp(25)
@@ -2867,6 +2952,8 @@ func sell_wagon(idx: int) -> void:
 		if n_sup <= 1:
 			toast("Gerbong Makan wajib ada: tempat mengisi keranjang makanan & minuman")
 			return
+	if Decor.key_w(w) != "":
+		for it in Decor.of(w).items: decor_store(it[0])       # hiasannya tidak ikut terjual
 	var refund := wagon_cost(w.type, w.get("tier", "eko")) * 0.4
 	var shift := Train.car_w(wi) + D.GAP
 	S.wagons.remove_at(idx)
@@ -2909,8 +2996,66 @@ func sell_wagon(idx: int) -> void:
 	save()
 
 
+# ================================================================ dekorasi gerbong (tampilan: decor_ui.gd, daftar item: decor.gd)
+## Jumlah item di gudang
+func decor_stock(id: String) -> int:
+	return int(S.get("decor_inv", {}).get(id, 0))
+
+
+func decor_store(id: String) -> void:
+	if not S.has("decor_inv"): S.decor_inv = {}
+	S.decor_inv[id] = decor_stock(id) + 1
+
+
+## Ambil satu item: dari gudang kalau ada, kalau tidak beli
+func decor_take(id: String) -> bool:
+	if decor_stock(id) > 0:
+		S.decor_inv[id] = decor_stock(id) - 1
+		return true
+	var c := float(Decor.ITEMS[id].price)
+	if float(S.money) < c: return false
+	S.money -= c
+	return true
+
+
+## Gaya kursi / meja yang sudah dimiliki boleh dipakai di semua gerbong
+func decor_owned(cat: String, id: String) -> bool:
+	if ("%s:%s" % [cat, id]) in S.get("decor_own", []): return true
+	for w in S.wagons:
+		if Decor.has_seats(Decor.key_w(w)):
+			var df := Decor.defaults(w)
+			if df["seat" if cat == "kursi" else "table"] == id: return true
+	return false
+
+
+func decor_buy_style(cat: String, id: String) -> bool:
+	if decor_owned(cat, id): return true
+	var c := float((Decor.SEATS if cat == "kursi" else Decor.TABLES)[id].price)
+	if float(S.money) < c: return false
+	S.money -= c
+	if not S.has("decor_own"): S.decor_own = []
+	S.decor_own.append("%s:%s" % [cat, id])
+	return true
+
+
+## Kembali ke susunan bawaan. Item bawaan yang sudah dipindah ke gerbong lain tidak digandakan.
+func decor_reset(w: Dictionary) -> void:
+	for it in Decor.of(w).items: decor_store(it[0])
+	var df := Decor.defaults(w)
+	var keep := []
+	for it in df.items:
+		if decor_stock(it[0]) > 0:
+			S.decor_inv[it[0]] = decor_stock(it[0]) - 1
+			keep.append(it)
+	df.items = keep
+	w.decor = df
+	for it in df.items: Decor.snap(Decor.key_w(w), df, it)
+	Decor.touch()
+
+
 # ================================================================ lampu malam
 func _rebuild_lights() -> void:
+	Decor.touch()           # susunan gerbong berubah
 	for l in lights:
 		l.queue_free()
 	lights.clear()
@@ -2940,6 +3085,7 @@ func _rebuild_lights() -> void:
 # ================================================================ main bebas: duduk, lari, loncat, pukul, interaksi
 const PropNode := preload("res://scripts/prop.gd")
 const FxNode := preload("res://scripts/world_fx.gd")
+const DecorLayer := preload("res://scripts/decor_layer.gd")
 var props: Array = []
 var held_prop: Node2D = null
 var running := false
